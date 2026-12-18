@@ -517,7 +517,7 @@ function viewAjustes(){
       <label>Capacidad referencial<input data-rc="${ri}" type="number" min="1" max="${ROWS*COLS}" value="${rf.cap}"></label></div>`).join('');
   return `<div class="agrid"><div>
     <div class="card"><h3>Usuario y sincronización</h3>
-      <label>Tu nombre (queda en el historial)<input id="cUsr" value="${esc(CFG.usr)}" placeholder="Ej. Marco"></label>
+      <label>Tu nombre (queda en el historial)<input id="cUsr" value="${esc(CFG.usr)}" placeholder="Ej. Ahicam Alvarez"></label>
       <label>URL de Apps Script (Google Sheets) <input id="cUrl" value="${esc(CFG.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
       <p class="muted">Sin URL, los datos solo se guardan en este equipo. Con URL, todos los equipos comparten el mismo mapa.</p>
       <div class="btns"><button class="btn pri" data-act="saveCfg">Guardar</button>${CFG.url?'<button class="btn" data-act="syncNow">Sincronizar ahora</button>':''}</div></div>
