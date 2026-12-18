@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c2340">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Reefers Paviferia 2026 · San Fernando</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c2340'/%3E%3Cpath d='M16 6v20M7.5 11l17 10M24.5 11l-17 10' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f1f4f8; --surface:#fff; --ink:#142033; --ink2:#3b4759; --mut:#6b7789; --line:#e1e6ed; --line2:#eef1f5;
+  --navy:#0c2340; --navy2:#16365c; --navy3:#1f4775; --red:#d62839; --blue:#2f6fde; --ok:#18915a; --warn:#d98200;
+  --r:14px; --sh1:0 1px 2px rgba(16,32,51,.06),0 1px 3px rgba(16,32,51,.05); --sh2:0 6px 24px rgba(16,32,51,.10);
+  --side:232px; --bnav:64px;
+  /* Tamaño del mapa (zoom) */
+  --sh:56px; --pw:44px; --rf:128px; --lb:10px;
+}
+body.z-s{--sh:44px;--pw:34px;--rf:104px;--lb:9px}
+body.z-l{--sh:74px;--pw:60px;--rf:170px;--lb:11.5px}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);
+  -webkit-tap-highlight-color:transparent;font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased}
+body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+
+/* ---------- Estructura ---------- */
+.side{position:fixed;inset:0 auto 0 0;width:var(--side);background:var(--navy);color:#dbe5f1;display:flex;flex-direction:column;z-index:40}
+.brand{display:flex;align-items:center;gap:10px;padding:18px 18px 14px}
+.logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#1f4775,#0c2340);border:1px solid rgba(255,255,255,.15);display:grid;place-items:center;flex:0 0 auto}
+.logo svg{width:20px;height:20px;stroke:#fff;stroke-width:2.4;fill:none;stroke-linecap:round}
+.brand b{display:block;color:#fff;font-size:15px;letter-spacing:.2px}
+.brand small{display:block;font-size:11.5px;opacity:.7}
+.snav{display:flex;flex-direction:column;gap:2px;padding:8px 10px;flex:1}
+.snav button{display:flex;align-items:center;gap:12px;background:none;border:0;color:#c3d0e0;padding:10px 12px;border-radius:10px;text-align:left;font-weight:500}
+.snav button:hover{background:rgba(255,255,255,.06);color:#fff}
+.snav button.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600;box-shadow:inset 3px 0 0 var(--red)}
+.sfoot{padding:14px 16px 18px;border-top:1px solid rgba(255,255,255,.08);font-size:12.5px;display:flex;flex-direction:column;gap:6px}
+.sfoot .who{opacity:.75}
+.wrap{margin-left:var(--side);min-height:100vh}
+.top{position:sticky;top:0;z-index:30;background:rgba(241,244,248,.92);backdrop-filter:saturate(1.4) blur(8px);-webkit-backdrop-filter:saturate(1.4) blur(8px);
+  border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:12px 24px;min-height:60px}
+.top .mbrand{display:none}
+.top h2{margin:0;font-size:19px;font-weight:700;flex:1;letter-spacing:-.2px}
+.top h2 small{font-size:12.5px;color:var(--mut);font-weight:500;margin-left:8px}
+main{padding:18px 24px 40px;max-width:1600px}
+.bnav{display:none}
+.sync{display:flex;align-items:center;gap:7px;font-size:12.5px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#9aa6b4;box-shadow:0 0 0 3px rgba(154,166,180,.2)}
+.dot.ok{background:#2fd17c;box-shadow:0 0 0 3px rgba(47,209,124,.2)}.dot.busy{background:#ffc43d}.dot.err{background:#ff5d5d}.dot.pend{background:#ff9f43}
+
+/* ---------- Tablet y celular ---------- */
+@media (max-width:1199px){
+  .side{display:none}
+  .wrap{margin-left:0;padding-bottom:calc(var(--bnav) + env(safe-area-inset-bottom))}
+  .top{background:var(--navy);color:#fff;border:0;padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top));min-height:56px}
+  .top .mbrand{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+  .top .mbrand b{font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top .mbrand small{font-size:11.5px;opacity:.7;display:block}
+  .top h2{display:none}
+  .top .sync{color:#dbe5f1}
+  main{padding:14px 16px 24px}
+  .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--surface);border-top:1px solid var(--line);
+    height:calc(var(--bnav) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -4px 16px rgba(16,32,51,.06)}
+  .bnav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;color:var(--mut);font-size:11px;font-weight:600}
+  .bnav button.on{color:var(--navy)}
+  .bnav button.on svg{stroke:var(--red)}
+}
+@media (min-width:700px) and (max-width:1199px){ main{padding:18px 22px 24px} }
+
+/* ---------- Componentes ---------- */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;box-shadow:var(--sh1);position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--navy3))}
+.kpi span{display:block;font-size:11.5px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.kpi b{display:block;font-size:23px;font-weight:750;letter-spacing:-.4px;margin-top:2px}
+.kpi em{font-style:normal;font-size:12px;color:var(--mut)}
+.kpi span,.kpi em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1199px){.kpis{gap:10px}.kpi{padding:10px 12px}.kpi b{font-size:20px}.kpi span{font-size:10.5px}}
+@media (max-width:699px){.card{padding:12px}th,td{padding:8px 5px}th{font-size:10px;letter-spacing:.2px}.hs{display:none}.pn svg{width:26px}.mbar{min-width:36px}}
+@media (max-width:699px){
+  .kpis{display:flex;overflow-x:auto;gap:10px;margin:0 -16px 14px;padding:0 16px 2px;scrollbar-width:none}
+  .kpis::-webkit-scrollbar{display:none}
+  .kpi{flex:0 0 auto;min-width:128px;padding:10px 12px}.kpi b{font-size:19px}
+}
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.chip{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 6px;font-size:13px;box-shadow:var(--sh1);white-space:nowrap}
+.chip:hover{border-color:#c5cfdb}
+.chip b{background:var(--line2);border-radius:10px;padding:0 7px;font-size:12px}
+.chip.on{border-color:var(--navy);box-shadow:0 0 0 2px var(--navy) inset}
+.tools{display:flex;gap:8px;align-items:center}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:3px;box-shadow:var(--sh1)}
+.seg button{border:0;background:none;padding:5px 10px;border-radius:7px;font-size:13px;font-weight:600;color:var(--mut)}
+.seg button.on{background:var(--navy);color:#fff}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--line);background:var(--surface);border-radius:10px;box-shadow:var(--sh1);color:var(--ink2)}
+@media (max-width:699px){
+  .toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  .legend{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:0 16px 2px;scrollbar-width:none}
+  .legend::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto}
+  .tools{justify-content:space-between}
+}
+.hint-top{font-size:12.5px;color:var(--mut);margin:0 0 12px}
+
+/* ---------- Mapa ---------- */
+.reefers{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--rf),1fr));gap:12px;align-items:start}
+.rf{background:var(--surface);border-radius:var(--r);padding:10px 8px 8px;border:1px solid var(--line);box-shadow:var(--sh1)}
+.rf h4{margin:0 2px;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700}
+.badge{font-size:11px;font-weight:700;border-radius:8px;padding:2px 7px;background:var(--line2);color:var(--mut)}
+.badge.full{background:#e3f5ec;color:var(--ok)}
+.badge.over{background:#fff1dc;color:var(--warn)}
+.occ{height:4px;border-radius:3px;background:var(--line2);margin:7px 2px 4px;overflow:hidden}
+.occ i{display:block;height:100%;background:var(--navy3);border-radius:3px}
+.occ.full i{background:var(--ok)}.occ.over i{background:var(--warn)}
+.rf .sub{font-size:11.5px;color:var(--mut);margin:0 2px 6px;display:flex;justify-content:space-between;gap:6px}
+.end{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:#8a95a5;text-align:center;margin:3px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.slot{position:relative;height:var(--sh);border:1px dashed #cfd7e1;border-radius:8px;background:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 0 0;gap:1px;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;transition:background .12s,border-color .12s}
+.slot:hover{border-color:#aab6c5}
+.slot.full{border:1px solid #e3e8ee;background:#fff;cursor:grab}
+.slot.full:hover{border-color:#b9c4d2;box-shadow:var(--sh1)}
+.slot svg{display:block;pointer-events:none;width:var(--pw);height:auto}
+.slot .lb{font-size:var(--lb);font-weight:700;line-height:1;color:var(--ink2);white-space:nowrap;pointer-events:none}
+.slot .lb.pt{color:#fff;background:var(--warn);border-radius:4px;padding:1px 3px}
+.slot .nt{position:absolute;top:3px;left:4px;width:6px;height:6px;border-radius:50%;background:var(--blue)}
+.slot.dim{opacity:.14}
+.slot.lift{opacity:.28}
+.slot.over{outline:3px solid var(--blue);outline-offset:1px;background:#e8f0fd}
+.ghost{position:fixed;left:0;top:0;z-index:90;pointer-events:none;background:#fff;border-radius:12px;padding:7px 7px 5px;
+  box-shadow:0 14px 34px rgba(16,32,51,.32);display:flex;flex-direction:column;align-items:center;gap:2px;will-change:transform}
+.ghost svg{width:64px;height:auto}
+.ghost .lb{font-size:12px;font-weight:700}
+.ghost .nt{display:none}
+
+/* ---------- Tarjetas, tablas, formularios ---------- */
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:1100px){ .cols.two{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)} }
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh1);margin-bottom:16px}
+.cols .card{margin-bottom:0}
+.card h3{margin:0 0 10px;font-size:15.5px;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line2);text-align:right;vertical-align:middle}
+th:first-child,td:first-child{text-align:left}
+th{font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.5px;background:#f8fafc}
+tr.tot td{font-weight:750;border-top:2px solid var(--ink);border-bottom:0}
+.pn{display:flex;align-items:center;gap:10px}
+.pn svg{width:32px;height:auto}
+.mbar{height:5px;border-radius:3px;background:var(--line2);margin-top:4px;min-width:60px}
+.mbar i{display:block;height:100%;border-radius:3px;background:var(--navy3)}
+.scroll{overflow-x:auto}
+.muted{color:var(--mut);font-size:12.5px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 14px;font-weight:600;box-shadow:var(--sh1)}
+.btn:hover{border-color:#c5cfdb}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navy2)}
+.btn.red{color:var(--red);border-color:#f3c3c8}
+.btn.sm{padding:7px 11px;font-size:13px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+label{display:block;font-size:12.5px;color:var(--mut);font-weight:600;margin:12px 0 0}
+label input,label select{display:block;width:100%;margin-top:5px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;color:var(--ink);font-size:16px;font-weight:400}
+label input:focus,label select:focus,.step input:focus{outline:2px solid var(--blue);outline-offset:-1px;border-color:transparent}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.link{background:none;border:0;color:var(--navy3);padding:6px 0;font-weight:600;font-size:13px;text-decoration:underline}
+.step{display:flex;align-items:stretch;margin-top:5px}
+.step button{width:56px;border:1px solid var(--line);background:#f3f6f9;font-size:22px;font-weight:700;color:var(--navy)}
+.step button:active{background:#e4eaf1}
+.step button:first-child{border-radius:10px 0 0 10px}.step button:last-child{border-radius:0 10px 10px 0}
+.step input{flex:1;min-width:0;border:1px solid var(--line);border-left:0;border-right:0;text-align:center;font-size:22px;font-weight:700;padding:10px 4px;margin:0;border-radius:0}
+.big{display:flex;align-items:center;gap:14px;margin-top:12px}
+.big .pic{background:#f3f6f9;border-radius:12px;padding:10px;flex:0 0 auto}
+.ov{position:fixed;inset:0;background:rgba(9,20,36,.5);z-index:70;display:flex;align-items:flex-end;justify-content:center}
+.ov.hidden{display:none}
+.sheet{background:#fff;width:100%;max-width:540px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px calc(20px + env(safe-area-inset-bottom));box-shadow:var(--sh2)}
+.sheet h3{margin:0;font-size:18px}
+.sheet .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+.sheet .actions .wide{grid-column:1/-1}
+@media(min-width:700px){.ov{align-items:center}.sheet{border-radius:18px}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#142033;color:#fff;padding:10px 12px 10px 16px;border-radius:12px;font-size:14px;z-index:95;max-width:92vw;box-shadow:var(--sh2);display:flex;align-items:center;gap:12px}
+@media (max-width:1199px){ .toast{bottom:calc(var(--bnav) + 14px + env(safe-area-inset-bottom))} }
+@media (min-width:1200px){ .toast{left:calc(50% + var(--side)/2)} }
+.toast button{background:none;border:0;color:#8fc0ff;font-weight:700;padding:4px 6px}
+.hitem{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line2);font-size:13.5px}
+.tag{font-size:10.5px;font-weight:750;border-radius:6px;padding:3px 7px;background:var(--line2);align-self:start;margin-top:1px;letter-spacing:.3px}
+.tag.AGREGAR{background:#e3f5ec;color:#12764a}.tag.RETIRAR{background:#fde7ea;color:#b31d2e}
+.tag.MOVER,.tag.INTERCAMBIAR{background:#e6eefc;color:#2856b8}.tag.EDITAR{background:#fff1dc;color:#9a5c00}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:10px}
+.prow{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.prow svg{width:44px;height:auto;flex:0 0 auto}
+.prow .grow{flex:1;min-width:0}
+.prow .grow b{display:block;font-size:14px}
+.swatches{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.sw{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;padding:2px;font-size:10px;color:var(--mut);width:54px}
+.sw i{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #cfd7e1}
+.sw.on i{box-shadow:0 0 0 2px var(--ink)}
+.sw.on{color:var(--ink);font-weight:700}
+.forms{display:flex;gap:8px;margin-top:6px}
+.forms button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 14px}
+.forms button.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset;font-weight:600}
+.agrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:1100px){ .agrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .agrid .card{margin:0} }
+:fullscreen{background:var(--bg)}
+@media (min-width:1200px){ #sync2{display:none} }
+</style>
+</head>
+<body class="z-m">
+<aside class="side">
+  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9"/></svg></div>
+    <div><b>Reefers Paviferia</b><small>San Fernando · 2026</small></div></div>
+  <nav class="snav" id="tabs"></nav>
+  <div class="sfoot"><div class="sync" id="sync"></div><div class="who" id="who"></div></div>
+</aside>
+<div class="wrap">
+  <header class="top">
+    <div class="mbrand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9"/></svg></div>
+      <div style="min-width:0"><b>Reefers Paviferia 2026</b><small>San Fernando</small></div></div>
+    <h2 id="ptitle"></h2>
+    <div class="sync" id="sync2"></div>
+  </header>
+  <main id="view"></main>
+</div>
+<nav class="bnav" id="bnav"></nav>
+<div class="ov hidden" id="ov"><div class="sheet" id="sheet"></div></div>
+<input type="file" id="fileIn" accept="application/json,.json" hidden>
+
+<script>
+/* ===================== Configuración base ===================== */
+const ROWS = 10, COLS = 2;              // 10 filas x 2 lados por reefer (fila 1 = fondo)
+const SCHEMA = 4;
+const K = {st:'rpv26_state', log:'rpv26_log', cfg:'rpv26_cfg', pend:'rpv26_pend'};
+
+// Colores de esquina del saco (guía "Identifica el peso por el color de la esquina del saco")
+const SWATCHES = [
+  ['Negra','#1b1b1b'],['Roja','#d7141a'],['Celeste','#35b3e8'],['Verde','#12a150'],
+  ['Naranja','#f6871f'],['Marrón','#6b3f1d'],['Amarilla','#f2d500'],['Rosada','#f48fb8'],
+  ['Amarillo oro','#d9a300'],['Blanco','#ffffff'],['Azul','#1f4fb3'],['Morado','#7b3fc4'],['Verde oscuro','#0f6b40']
+];
+const SW = Object.fromEntries(SWATCHES);
+
+const DEFAULT_CATALOG = [
+  {id:'P6',  cod:'127575', nombre:'Pavo x 6 kg',     desc:'PAVO C/M C/ASA CP CONG (6 KG)',  esquina:'Celeste',      color:SW['Celeste'],      tipo:'saco', corto:'6 kg',  sacos:40, uds:160, kg:6},
+  {id:'P7',  cod:'127576', nombre:'Pavo x 7 kg',     desc:'PAVO C/M C/ASA DP CONG (7 KG)',  esquina:'Verde',        color:SW['Verde'],        tipo:'saco', corto:'7 kg',  sacos:36, uds:144, kg:7},
+  {id:'P9',  cod:'127578', nombre:'Pavo x 9 kg',     desc:'PAVO C/M C/ASA FP CONG (9 KG)',  esquina:'Marrón',       color:SW['Marrón'],       tipo:'saco', corto:'9 kg',  sacos:31, uds:124, kg:9},
+  {id:'P10', cod:'127579', nombre:'Pavo x 10 kg',    desc:'PAVO C/M S/ASA GP CONG (10 KG)', esquina:'Amarilla',     color:SW['Amarilla'],     tipo:'saco', corto:'10 kg', sacos:24, uds:96,  kg:10},
+  {id:'P11', cod:'127580', nombre:'Pavo x 11-12 kg', desc:'PAVO C/M S/ASA HP1 CONG (11 KG)',esquina:'Rosada',       color:SW['Rosada'],       tipo:'saco', corto:'11-12', sacos:24, uds:96,  kg:11},
+  {id:'P12', cod:'127581', nombre:'Pavo x 12 kg',    desc:'PAVO C/M S/ASA HP2 CONG (12 KG)',esquina:'Amarillo oro', color:SW['Amarillo oro'], tipo:'saco', corto:'12 kg', sacos:30, uds:90,  kg:12},
+  {id:'129006', cod:'129006', nombre:'Brazo de cerdo x 6 kg congelado',      desc:'', esquina:'Blanco',       color:SW['Blanco'],         tipo:'saco', corto:'Brazo',   sacos:28, uds:168, kg:6},
+  {id:'135483', cod:'135483', nombre:'Pechuga especial congelado x 3.5 kg',  desc:'', esquina:'Blanco',       color:SW['Blanco'],       tipo:'saco', corto:'Pechuga', sacos:28, uds:224, kg:3.5},
+  {id:'154607', cod:'154607', nombre:'Enrollado delicia de cerdo congelado', desc:'', esquina:'Verde oscuro', color:SW['Verde oscuro'], tipo:'caja', corto:'Enroll.', sacos:36, uds:540, kg:1.3}
+];
+
+/* Mapa inicial según la pizarra (18-dic-2026). col 0 = izquierda, 1 = derecha; filas desde el fondo */
+function initialState(){
+  const st = {v:0, schema:SCHEMA, upd:new Date().toISOString(), catalog:DEFAULT_CATALOG.map(p => ({...p, emp:p.tipo==='caja'?'cajas':'sacos'})), reefers:[]};
+  for(let n=1;n<=8;n++) st.reefers.push({n, nombre:'Reefer '+n, cap:18, slots:Array(ROWS*COLS).fill(null)});
+  const put=(r,col,from,to,p)=>{ for(let row=from;row<=to;row++){ const pr=st.catalog.find(x=>x.id===p);
+    st.reefers[r-1].slots[row*COLS+col]={p, s:pr.sacos, u:pr.uds, nota:'', f:'2026-12-18'}; } };
+  put(1,0,0,8,'P9'); put(1,1,0,4,'P9'); put(1,1,5,8,'P6');
+  put(2,0,0,6,'P7'); put(2,1,0,6,'P7');
+  put(4,0,0,9,'P11'); put(4,1,0,8,'P11');
+  put(5,0,0,8,'P10'); put(5,1,0,8,'P10');
+  put(6,0,0,2,'P11');
+  put(7,1,0,2,'P12');
+  put(8,0,0,2,'129006'); put(8,1,0,3,'129006'); put(8,1,7,7,'135483'); put(8,1,8,8,'154607');
+  return st;
+}
+/* Actualiza datos guardados por la versión anterior (símbolos círculo/X) al formato de pallets */
+function migrate(st){
+  if(!st || st.schema===SCHEMA) return st;
+  if((st.schema||1) < 4){   // Enrollado delicia: 36 cajas = 540 u (15 u/caja), 1.3 kg/u
+    const e = (st.catalog||[]).find(p=>p.id==='154607');
+    if(e){ if(e.uds===270) e.uds=540; if(!e.kg) e.kg=1.3; }
+    (st.reefers||[]).forEach(rf => rf.slots.forEach(x => { if(x && x.p==='154607' && x.u===Math.round(x.s*7.5)) x.u = x.s*15; }));
+  }
+  (st.catalog||[]).forEach(p => {
+    const d = DEFAULT_CATALOG.find(x=>x.id===p.id);
+    if(d){ Object.assign(p, {cod:p.cod||d.cod, desc:d.desc, esquina:d.esquina, color:d.color, tipo:d.tipo, corto:d.corto}); }
+    else { p.tipo = p.emp==='cajas' ? 'caja' : 'saco'; p.corto = p.corto || String(p.nombre||'').replace(/^Pavo x /i,'').slice(0,7); p.esquina = p.esquina||''; p.desc = p.desc||''; }
+    p.emp = p.tipo==='caja' ? 'cajas' : 'sacos'; delete p.forma;
+  });
+  st.schema = SCHEMA;
+  return st;
+}
+
+/* ===================== Estado ===================== */
+const $ = s => document.querySelector(s);
+const jget = (k,d) => { try{ const v=JSON.parse(localStorage.getItem(k)); return v ?? d; }catch(e){ return d; } };
+let S = migrate(jget(K.st, null)) || initialState();
+let LOG = jget(K.log, []);
+let CFG = Object.assign({usr:'', url:'', zoom:''}, jget(K.cfg, {}));
+if(!CFG.zoom) CFG.zoom = innerWidth < 600 ? 'm' : (innerWidth >= 1500 ? 'l' : 'm');
+let PEND = jget(K.pend, {dirty:false, logs:[]});
+let ui = {tab:'mapa', hl:null, sheetOpen:false, lastP:null, hq:'', srvLog:null, undo:null};
+let chg = 0, syncing = false, syncMode = 'off';
+const touchDev = matchMedia('(pointer:coarse)').matches;
+
+function persist(){
+  try{
+    localStorage.setItem(K.st, JSON.stringify(S));
+    localStorage.setItem(K.log, JSON.stringify(LOG.slice(0,1000)));
+    localStorage.setItem(K.pend, JSON.stringify(PEND));
+    localStorage.setItem(K.cfg, JSON.stringify(CFG));
+  }catch(e){}
+}
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+const fmt = n => Number(n||0).toLocaleString('es-PE',{maximumFractionDigits:1});
+const today = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const prod = id => S.catalog.find(p=>p.id===id) || {id, cod:'', nombre:'(producto eliminado)', desc:'', esquina:'', color:'#999', tipo:'saco', corto:'?', emp:'sacos', sacos:1, uds:1, kg:0};
+const empOf = p => p.tipo==='caja' ? 'cajas' : 'sacos';
+const posShort = i => 'F'+(Math.floor(i/COLS)+1)+'-'+(i%COLS ? 'Der' : 'Izq');
+const posLong = i => 'Fila '+(Math.floor(i/COLS)+1)+' desde el fondo · '+(i%COLS ? 'derecha' : 'izquierda');
+const upr = p => p.sacos ? p.uds/p.sacos : 0;
+
+/* Dibujo del pallet: sacos blancos con la esquina del color de la presentación (o cajas con franja) sobre parihuela */
+function palSvg(p, w=42){
+  const c = esc(p.color || '#999'), h = Math.round(w*34/44), plain = /^#?f{3}(f{3})?$/i.test(p.color||'');   // saco blanco = sin esquina de color
+  let b = '';
+  for(let row=0;row<3;row++) for(let col=0;col<2;col++){
+    const x = 2+col*20.5, y = 2+row*9.6, bw = 19.5, bh = 8.6;
+    if(p.tipo==='caja')
+      b += `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="1" fill="#e4c99c" stroke="#a9834f" stroke-width=".8"/><rect x="${x+.4}" y="${y+3.2}" width="${bw-.8}" height="2.3" fill="${c}"/>`;
+    else
+      b += `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="2.6" fill="#fff" stroke="#aeb6bf" stroke-width=".8"/>`
+         + (plain ? '' : `<path d="M${x+bw-8} ${y+.4}H${x+bw-2}Q${x+bw-.4} ${y+.4} ${x+bw-.4} ${y+2}V${y+6.6}Z" fill="${c}"/>`);
+  }
+  return `<svg width="${w}" height="${h}" viewBox="0 0 44 34">${b}<rect x="1" y="30.4" width="42" height="2.2" rx=".6" fill="#b7814a"/><rect x="3" y="32.4" width="6" height="1.6" fill="#8a5a2b"/><rect x="19" y="32.4" width="6" height="1.6" fill="#8a5a2b"/><rect x="35" y="32.4" width="6" height="1.6" fill="#8a5a2b"/></svg>`;
+}
+
+function mkLog(acc, r, i, pal, det){
+  const p = pal ? prod(pal.p) : {cod:'', nombre:''};
+  return {t:new Date().toISOString(), usr:CFG.usr||'', acc, r:r!=null ? S.reefers[r].nombre : '', pos:i!=null ? posShort(i) : '',
+          cod:p.cod||'', prod:p.nombre||'', s:pal ? pal.s : '', u:pal ? pal.u : '', det:det||''};
+}
+function commit(logs){
+  S.upd = new Date().toISOString();
+  if(logs && logs.length){ LOG.unshift(...logs.slice().reverse()); PEND.logs.push(...logs); }
+  PEND.dirty = true; chg++;
+  persist(); render(); push();
+}
+
+/* ===================== Cálculos ===================== */
+function totals(){
+  const byP = {}, byR = [];
+  let pal=0, s=0, u=0, kg=0, cap=0;
+  S.reefers.forEach(rf => {
+    const R = {pal:0, u:0, kg:0, prods:{}};
+    cap += rf.cap;
+    rf.slots.forEach(x => { if(!x) return; const p=prod(x.p), k=(+x.u||0)*(+p.kg||0);
+      const b = byP[x.p] || (byP[x.p] = {pal:0, s:0, u:0, kg:0});
+      b.pal++; b.s += +x.s||0; b.u += +x.u||0; b.kg += k;
+      R.pal++; R.u += +x.u||0; R.kg += k; R.prods[x.p]=(R.prods[x.p]||0)+1;
+      pal++; s += +x.s||0; u += +x.u||0; kg += k;
+    });
+    byR.push(R);
+  });
+  return {byP, byR, pal, s, u, kg, libres:cap-pal};
+}
+
+
+/* ===================== Render ===================== */
+const ICON = {
+  mapa:'<rect x="3.5" y="3.5" width="7" height="17" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="17" rx="1.5"/><path d="M5.8 8h2.4M5.8 12h2.4M15.8 8h2.4"/>',
+  resumen:'<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',
+  historial:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  catalogo:'<path d="M3.5 7.5L12 3.5l8.5 4L12 11.5z"/><path d="M3.5 7.5v9l8.5 4 8.5-4v-9M12 11.5v9"/>',
+  ajustes:'<path d="M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1"/><circle cx="15" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17.5" r="2"/>',
+  full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  down:'<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>'
+};
+const ic = k => `<svg class="ic" viewBox="0 0 24 24">${ICON[k]}</svg>`;
+const TABS = [['mapa','Mapa'],['resumen','Resumen'],['historial','Historial'],['catalogo','Catálogo'],['ajustes','Ajustes']];
+const TITLES = {mapa:'Mapa de reefers', resumen:'Resumen de inventario', historial:'Historial de movimientos', catalogo:'Catálogo de productos', ajustes:'Ajustes'};
+
+function renderNav(){
+  const html = TABS.map(([k,n]) => `<button data-tab="${k}" class="${ui.tab===k?'on':''}">${ic(k)}<span>${n}</span></button>`).join('');
+  $('#tabs').innerHTML = html; $('#bnav').innerHTML = html;
+  $('#who').textContent = CFG.usr ? 'Usuario: '+CFG.usr : 'Configura tu nombre en Ajustes';
+}
+function render(){
+  document.body.classList.remove('z-s','z-m','z-l'); document.body.classList.add('z-'+(CFG.zoom||'m'));
+  renderNav();
+  const T = totals();
+  $('#ptitle').innerHTML = esc(TITLES[ui.tab]) + (ui.tab==='mapa' ? `<small>${S.reefers.length} reefers · fondo arriba, puerta abajo</small>` : '');
+  renderSync();
+  const v = $('#view');
+  if(ui.tab==='mapa'){ v.innerHTML = kpis(T) + viewMapa(T); fitGrid(); }
+  else if(ui.tab==='resumen') v.innerHTML = kpis(T) + viewResumen(T);
+  else if(ui.tab==='historial') v.innerHTML = viewHistorial();
+  else if(ui.tab==='catalogo') v.innerHTML = viewCatalogo(T);
+  else v.innerHTML = viewAjustes();
+}
+/* Reparte los reefers en 8, 4, 2 o 1 columnas según el ancho disponible (sin dejar uno suelto) */
+function fitGrid(){
+  const g = document.querySelector('.reefers'); if(!g) return;
+  const rf = parseFloat(getComputedStyle(document.body).getPropertyValue('--rf')) || 128, gap = 12, W = g.clientWidth, n = S.reefers.length;
+  let cols = 1;
+  for(const c of [n, Math.ceil(n/2), Math.ceil(n/4)]) if(c*rf*0.85 + (c-1)*gap <= W){ cols = c; break; }
+  g.style.gridTemplateColumns = `repeat(${cols}, minmax(0,1fr))`;
+}
+let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(fitGrid, 80); });
+function kpis(T){
+  const cap = S.reefers.reduce((a,r)=>a+r.cap,0), occ = cap ? Math.round(T.pal/cap*100) : 0;
+  const used = T.byR.filter(r=>r.pal).length;
+  return `<div class="kpis">
+    <div class="kpi" style="--c:var(--navy3)"><span>Pallets</span><b>${fmt(T.pal)}</b><em>${occ}% ocupado</em></div>
+    <div class="kpi" style="--c:var(--blue)"><span>Unidades</span><b>${fmt(T.u)}</b><em>${fmt(T.s)} sacos/cajas</em></div>
+    <div class="kpi" style="--c:var(--red)"><span>Kilos aprox.</span><b>${fmt(T.kg)}</b><em>por presentación</em></div>
+    <div class="kpi" style="--c:var(--ok)"><span>Espacios libres</span><b>${T.libres}</b><em>de ${cap} posiciones</em></div>
+    <div class="kpi" style="--c:var(--warn)"><span>Reefers en uso</span><b>${used} / ${S.reefers.length}</b><em>${S.reefers.length-used} vacío${S.reefers.length-used===1?'':'s'}</em></div>
+  </div>`;
+}
+
+function slotHTML(ri, i, x){
+  if(!x) return `<button class="slot" data-act="slot" data-r="${ri}" data-i="${i}" aria-label="Vacío ${posShort(i)}"></button>`;
+  const p = prod(x.p);
+  const dim = ui.hl && ui.hl!==x.p ? ' dim' : '';
+  const partial = p.sacos && x.s < p.sacos;
+  const lb = partial ? `<span class="lb pt">${x.s}/${p.sacos}</span>` : `<span class="lb">${esc(p.corto)}</span>`;
+  return `<button class="slot full${dim}" data-act="slot" data-r="${ri}" data-i="${i}" title="${esc(p.nombre)} · ${x.s} ${empOf(p)} · ${fmt(x.u)} u">${palSvg(p)}${lb}${x.nota?'<span class="nt"></span>':''}</button>`;
+}
+
+function viewMapa(T){
+  const chips = S.catalog.filter(p => T.byP[p.id]).map(p =>
+    `<button class="chip ${ui.hl===p.id?'on':''}" data-act="hl" data-id="${esc(p.id)}" title="${esc(p.nombre)}">${palSvg(p,26)}<span>${esc(p.corto)}${p.esquina&&/^Pavo/i.test(p.nombre)?' · '+esc(p.esquina):''}</span><b>${T.byP[p.id].pal}</b></button>`).join('');
+  const z = CFG.zoom||'m';
+  const fsOk = !!document.documentElement.requestFullscreen;
+  const tools = `<div class="tools"><div class="seg" role="group" aria-label="Tamaño">
+      <button data-act="zoom" data-z="s" class="${z==='s'?'on':''}">Compacto</button>
+      <button data-act="zoom" data-z="m" class="${z==='m'?'on':''}">Normal</button>
+      <button data-act="zoom" data-z="l" class="${z==='l'?'on':''}">Grande</button></div>
+      ${fsOk ? `<button class="ibtn" data-act="fs" title="Pantalla completa">${ic('full')}</button>` : ''}</div>`;
+  const cards = S.reefers.map((rf,ri) => {
+    const R = T.byR[ri];
+    const cls = R.pal > rf.cap ? 'over' : (R.pal===rf.cap ? 'full' : '');
+    let cells = '';
+    for(let i=0;i<ROWS*COLS;i++) cells += slotHTML(ri, i, rf.slots[i]);
+    const hlc = ui.hl && R.prods[ui.hl] ? `<b>${R.prods[ui.hl]} resaltados</b>` : `<span>${R.kg?fmt(R.kg)+' kg':''}</span>`;
+    return `<div class="rf"><h4>${esc(rf.nombre)}<span class="badge ${cls}">${R.pal}/${rf.cap}</span></h4>
+      <div class="occ ${cls}"><i style="width:${Math.min(100,Math.round(R.pal/rf.cap*100))}%"></i></div>
+      <div class="sub"><span>${fmt(R.u)} u</span>${hlc}</div>
+      <div class="end">▲ Fondo</div><div class="grid">${cells}</div><div class="end">Puerta ▼</div></div>`;
+  }).join('');
+  const how = touchDev ? 'mantén presionado y arrastra' : 'arrastra con el mouse';
+  return `<div class="toolbar"><div class="legend">${chips}</div>${tools}</div>
+    <div class="hint-top"><b>Toca</b> un pallet para editar su cantidad · Para reubicar, <b>${how}</b> a otro espacio (si está ocupado, se intercambian) · Toca un espacio vacío para agregar.</div>
+    <div class="reefers">${cards}</div>`;
+}
+
+function viewResumen(T){
+  const maxU = Math.max(1, ...Object.values(T.byP).map(b=>b.u));
+  const rowsP = S.catalog.filter(p => T.byP[p.id]).map(p => { const b=T.byP[p.id];
+    return `<tr><td><div class="pn">${palSvg(p,32)}<div>${esc(p.nombre)}<div class="muted">${[p.cod,p.esquina].filter(Boolean).map(esc).join(' · ')}</div></div></div></td>
+      <td>${b.pal}</td><td class="hs">${fmt(b.s)} <span class="muted">${empOf(p)}</span></td><td>${fmt(b.u)}<div class="mbar"><i style="width:${Math.round(b.u/maxU*100)}%"></i></div></td><td>${p.kg?fmt(b.kg):'—'}</td></tr>`; }).join('');
+  const rowsR = S.reefers.map((rf,ri) => { const R=T.byR[ri];
+    const ps = Object.entries(R.prods).map(([id,c]) => `${esc(prod(id).corto)} (${c})`).join(' · ') || 'vacío';
+    const pct = Math.min(100, Math.round(R.pal/rf.cap*100)), cls = R.pal>rf.cap?'over':(R.pal===rf.cap?'full':'');
+    return `<tr><td><b>${esc(rf.nombre)}</b><div class="muted">${ps}</div></td><td>${R.pal}/${rf.cap}<div class="occ ${cls}" style="margin:4px 0 0"><i style="width:${pct}%"></i></div></td><td>${fmt(R.u)}</td><td>${fmt(R.kg)}</td></tr>`; }).join('');
+  return `<div class="cols two">
+    <div class="card"><h3>Por producto</h3><div class="scroll"><table>
+      <tr><th>Producto</th><th>Pallets</th><th class="hs">Sacos/cajas</th><th>Unidades</th><th>Kg</th></tr>${rowsP}
+      <tr class="tot"><td>Total</td><td>${T.pal}</td><td class="hs">${fmt(T.s)}</td><td>${fmt(T.u)}</td><td>${fmt(T.kg)}</td></tr></table></div>
+      <p class="muted">Kg aproximados: unidades × peso de la presentación (11-12 kg se cuenta como 11 kg).</p></div>
+    <div class="card"><h3>Por reefer</h3><div class="scroll"><table>
+      <tr><th>Reefer</th><th>Pallets</th><th>Unidades</th><th>Kg</th></tr>${rowsR}
+      <tr class="tot"><td>Total</td><td>${T.pal}</td><td>${fmt(T.u)}</td><td>${fmt(T.kg)}</td></tr></table></div></div>
+    </div>
+    <div class="btns" style="margin-top:16px"><button class="btn" data-act="expInv">${ic('down')} Descargar inventario (CSV)</button></div>`;
+}
+
+function histRows(){
+  let rows;
+  if(ui.srvLog) rows = ui.srvLog.map(a => ({t:a[0], usr:a[1], acc:a[2], r:a[3], pos:a[4], cod:a[5], prod:a[6], s:a[7], u:a[8], det:a[9], srv:true}));
+  else rows = LOG;
+  const q = ui.hq.trim().toLowerCase();
+  if(q) rows = rows.filter(l => [l.acc,l.r,l.pos,l.cod,l.prod,l.det,l.usr].join(' ').toLowerCase().includes(q));
+  return rows;
+}
+function histList(){
+  const rows = histRows().slice(0,400);
+  if(!rows.length) return '<p class="muted">Sin movimientos.</p>';
+  return rows.map(l => {
+    const t = l.srv ? l.t : new Date(l.t).toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'});
+    return `<div class="hitem"><span class="tag ${esc(l.acc)}">${esc(l.acc)}</span>
+      <div><b>${esc(l.prod||'')}</b> ${l.u!==''&&l.u!=null?`· ${fmt(l.u)} u`:''}
+      <div class="muted">${esc(l.r)} ${esc(l.pos)} ${l.det?'· '+esc(l.det):''}</div>
+      <div class="muted">${esc(t)}${l.usr?' · '+esc(l.usr):''}</div></div></div>`; }).join('');
+}
+function viewHistorial(){
+  return `<div class="card" style="max-width:900px">
+    <label>Buscar<input id="hq" value="${esc(ui.hq)}" placeholder="producto, reefer, acción, usuario…"></label>
+    <div class="btns" style="margin-top:12px">
+      ${CFG.url ? `<button class="btn sm" data-act="srvLog">${ui.srvLog?'Actualizar':'Ver'} historial del servidor</button>` : ''}
+      ${ui.srvLog ? `<button class="btn sm" data-act="localLog">Ver historial de este equipo</button>` : ''}
+      <button class="btn sm" data-act="expLog">${ic('down')} Descargar CSV</button>
+    </div>
+    <p class="muted">${ui.srvLog ? 'Mostrando historial del servidor (todos los equipos).' : 'Mostrando historial guardado en este equipo.'}</p>
+    <div id="hlist">${histList()}</div></div>`;
+}
+
+function viewCatalogo(T){
+  const list = S.catalog.map(p => `<div class="prow">${palSvg(p,44)}<div class="grow"><b>${esc(p.nombre)}</b>
+      <span class="muted">${[p.cod, p.esquina&&('esquina '+p.esquina)].filter(Boolean).map(esc).join(' · ')}${p.desc?'<br>'+esc(p.desc):''}<br>${p.sacos} ${empOf(p)} = ${fmt(p.uds)} u por pallet${p.kg?' · '+fmt(p.kg)+' kg/u':''}${T.byP[p.id]?' · <b>'+T.byP[p.id].pal+' pallets</b>':''}</span></div>
+      <button class="btn sm" data-act="editProd" data-id="${esc(p.id)}">Editar</button></div>`).join('');
+  return `<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px"><h3 style="margin:0">Productos y presentaciones</h3>
+    <button class="btn pri sm" data-act="editProd" data-id="">+ Nuevo producto</button></div>
+    <div class="plist">${list}</div>
+    <p class="muted" style="margin-bottom:0">Cambiar la presentación de un producto no modifica los pallets ya cargados.</p></div>`;
+}
+
+function viewAjustes(){
+  const rfs = S.reefers.map((rf,ri) => `<div class="row2"><label>Nombre<input data-rn="${ri}" value="${esc(rf.nombre)}"></label>
+      <label>Capacidad referencial<input data-rc="${ri}" type="number" min="1" max="${ROWS*COLS}" value="${rf.cap}"></label></div>`).join('');
+  return `<div class="agrid"><div>
+    <div class="card"><h3>Usuario y sincronización</h3>
+      <label>Tu nombre (queda en el historial)<input id="cUsr" value="${esc(CFG.usr)}" placeholder="Ej. Marco"></label>
+      <label>URL de Apps Script (Google Sheets) <input id="cUrl" value="${esc(CFG.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <p class="muted">Sin URL, los datos solo se guardan en este equipo. Con URL, todos los equipos comparten el mismo mapa.</p>
+      <div class="btns"><button class="btn pri" data-act="saveCfg">Guardar</button>${CFG.url?'<button class="btn" data-act="syncNow">Sincronizar ahora</button>':''}</div></div>
+    <div class="card"><h3>Respaldo</h3><div class="btns">
+      <button class="btn" data-act="expInv">${ic('down')} Inventario CSV</button>
+      <button class="btn" data-act="backup">${ic('down')} Respaldo (JSON)</button>
+      <button class="btn" data-act="restore">Restaurar respaldo</button>
+      <button class="btn red" data-act="reset">Volver al mapa de la pizarra</button></div></div></div>
+    <div class="card"><h3>Reefers</h3>${rfs}
+      <div class="btns" style="margin-top:14px"><button class="btn pri" data-act="saveRf">Guardar reefers</button></div>
+      <p class="muted" style="margin-bottom:0">Espacios libres = capacidad referencial − pallets. Cada reefer admite hasta ${ROWS*COLS} posiciones para cuando entra alguno más acomodando.</p></div>
+    </div>
+    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.0</p>`;
+}
+
+/* ===================== Hoja: pallet (agregar / editar cantidad) ===================== */
+function openSheet(html){ $('#sheet').innerHTML = html; $('#ov').classList.remove('hidden'); ui.sheetOpen = true; }
+function closeSheet(){ $('#ov').classList.add('hidden'); ui.sheetOpen = false; }
+function freeAfter(r, i){ const out=[]; const sl=S.reefers[r].slots; for(let k=i;k<sl.length;k++) if(!sl[k]) out.push(k); return out; }
+
+function openPallet(r, i){
+  const rf = S.reefers[r], x = rf.slots[i], add = !x;
+  const pid = x ? x.p : (ui.lastP && S.catalog.some(p=>p.id===ui.lastP) ? ui.lastP : (S.catalog[0]||{}).id);
+  if(!pid){ toast('Primero crea un producto en Catálogo'); return; }
+  const opts = S.catalog.map(p => `<option value="${esc(p.id)}" ${p.id===pid?'selected':''}>${esc(p.nombre)}${p.cod?' · '+esc(p.cod):''}</option>`).join('');
+  const free = freeAfter(r,i).length;
+  openSheet(`<h3>${add?'Agregar pallet':'Editar pallet'} · ${esc(rf.nombre)}</h3>
+    <div class="muted">${posLong(i)}</div>
+    <div class="big"><div class="pic" id="fPic"></div><div id="fInfo" style="font-size:13px"></div></div>
+    <label>Producto<select id="fP">${opts}</select></label>
+    <label><span id="fEmp">Sacos</span> en el pallet<div class="step"><button type="button" data-st="-1">−</button><input id="fS" type="number" inputmode="numeric" min="0"><button type="button" data-st="1">+</button></div></label>
+    <div class="row2"><label>Unidades<input id="fU" type="number" inputmode="numeric" min="0"></label>
+      <div style="align-self:end"><button class="link" id="fFull" type="button">Pallet completo</button></div></div>
+    ${add ? `<label>Cantidad de pallets (llena los ${free} espacios libres desde aquí hacia la puerta)<input id="fN" type="number" inputmode="numeric" min="1" max="${free}" value="1"></label>` : ''}
+    <label>Nota / lote (opcional)<input id="fNota" maxlength="80" value="${esc(x?x.nota:'')}"></label>
+    ${x ? `<div class="muted" style="margin-top:6px">Ingreso: ${esc(x.f||'—')}</div>` : ''}
+    <div class="actions">
+      ${add ? `<button class="btn pri wide" data-act="addSave" data-r="${r}" data-i="${i}">Agregar</button>`
+            : `<button class="btn pri wide" data-act="editSave" data-r="${r}" data-i="${i}">Guardar cantidad</button>
+               <button class="btn red wide" data-act="retire" data-r="${r}" data-i="${i}">Retirar pallet (despacho)</button>`}
+      <button class="btn wide" data-act="closeSheet">Cancelar</button></div>`);
+  const fP=$('#fP'), fS=$('#fS'), fU=$('#fU');
+  const refresh = () => { const p=prod(fP.value), e=empOf(p);
+    $('#fPic').innerHTML = palSvg(p,58);
+    $('#fEmp').textContent = e==='cajas' ? 'Cajas' : 'Sacos';
+    $('#fInfo').innerHTML = `<b>${esc(p.nombre)}</b>${p.cod?'<br>Código '+esc(p.cod):''}${p.esquina&&p.tipo==='saco'?' · esquina '+esc(p.esquina):''}<br>Completo: <b>${p.sacos} ${e} = ${p.uds} u</b> (${fmt(upr(p))} u por ${e==='cajas'?'caja':'saco'})`; };
+  const calcU = () => { const p=prod(fP.value); if(fS.value!=='') fU.value = Math.round((+fS.value)*upr(p)); };
+  const setFull = () => { const p=prod(fP.value); fS.value=p.sacos; fU.value=p.uds; };
+  if(x){ fS.value=x.s; fU.value=x.u; } else setFull();
+  refresh();
+  fP.onchange = () => { refresh(); setFull(); };
+  fS.oninput = calcU;
+  $('#fFull').onclick = setFull;
+  $('#sheet').querySelectorAll('[data-st]').forEach(b => b.onclick = () => { fS.value = Math.max(0, (Math.round(+fS.value)||0) + (+b.dataset.st)); calcU(); });
+}
+function readPalletForm(){
+  const p = $('#fP').value, s = Math.round(+$('#fS').value), u = Math.round(+$('#fU').value);
+  if(!isFinite(s) || !isFinite(u) || s<0 || u<0){ toast('Revisa sacos y unidades'); return null; }
+  return {p, s, u, nota:$('#fNota').value.trim()};
+}
+
+/* ===================== Hoja: producto ===================== */
+function openProd(id){
+  const p = id ? prod(id) : {id:'', cod:'', nombre:'', desc:'', esquina:'Roja', color:SW['Roja'], tipo:'saco', corto:'', sacos:'', uds:'', kg:''};
+  ui.pf = {color:p.color, esquina:p.esquina, tipo:p.tipo};
+  const sw = SWATCHES.map(([n,c]) => `<button type="button" class="sw ${c===p.color?'on':''}" data-act="pColor" data-c="${c}" data-n="${esc(n)}"><i style="background:${c}"></i>${esc(n)}</button>`).join('');
+  openSheet(`<h3>${id?'Editar producto':'Nuevo producto'}</h3>
+    <div class="big"><div class="pic" id="pPic">${palSvg(p,58)}</div><div class="muted">Así se verá el pallet en el mapa.</div></div>
+    <label>Nombre<input id="pN" value="${esc(p.nombre)}" placeholder="Ej. Pavo x 8 kg"></label>
+    <div class="row2"><label>Código SAP<input id="pC" value="${esc(p.cod)}" inputmode="numeric"></label>
+      <label>Etiqueta en el mapa<input id="pT" value="${esc(p.corto)}" maxlength="8" placeholder="Ej. 8 kg"></label></div>
+    <label>Descripción SAP (opcional)<input id="pD" value="${esc(p.desc)}"></label>
+    <label>Empaque</label><div class="forms">
+      <button type="button" data-act="pTipo" data-t="saco" class="${p.tipo!=='caja'?'on':''}">Sacos</button>
+      <button type="button" data-act="pTipo" data-t="caja" class="${p.tipo==='caja'?'on':''}">Cajas</button></div>
+    <label>Color de esquina del saco / franja de la caja</label><div class="swatches">${sw}</div>
+    <div class="row2"><label>Sacos/cajas por pallet<input id="pS" type="number" inputmode="numeric" min="1" value="${p.sacos}"></label>
+      <label>Unidades por pallet<input id="pU" type="number" inputmode="numeric" min="1" value="${p.uds}"></label></div>
+    <label>Kg por unidad (para el total de kg)<input id="pK" type="number" inputmode="decimal" min="0" step="0.1" value="${p.kg}"></label>
+    <div class="actions"><button class="btn pri wide" data-act="saveProd" data-id="${esc(id)}">Guardar</button>
+      ${id ? `<button class="btn red wide" data-act="delProd" data-id="${esc(id)}">Eliminar producto</button>` : ''}
+      <button class="btn wide" data-act="closeSheet">Cancelar</button></div>`);
+}
+function refreshPPic(){
+  $('#pPic').innerHTML = palSvg({color:ui.pf.color, tipo:ui.pf.tipo},58);
+  document.querySelectorAll('.sw').forEach(b=>b.classList.toggle('on', b.dataset.c===ui.pf.color));
+  document.querySelectorAll('.forms button').forEach(b=>b.classList.toggle('on', b.dataset.t===ui.pf.tipo));
+}
+
+/* ===================== Mover (arrastrar) ===================== */
+function doMove(a, b, isUndo){
+  if(a.r===b.r && a.i===b.i) return;
+  const src = S.reefers[a.r].slots[a.i], dst = S.reefers[b.r].slots[b.i];
+  if(!src) return;
+  const det = `De ${S.reefers[a.r].nombre} ${posShort(a.i)} a ${S.reefers[b.r].nombre} ${posShort(b.i)}`
+            + (dst ? ` (intercambio con ${prod(dst.p).nombre})` : '') + (isUndo ? ' · deshacer' : '');
+  S.reefers[a.r].slots[a.i] = dst || null; S.reefers[b.r].slots[b.i] = src;
+  ui.undo = isUndo ? null : {a:b, b:a};
+  commit([mkLog(dst ? 'INTERCAMBIAR' : 'MOVER', b.r, b.i, src, det)]);
+  if(!isUndo) toast(dst ? 'Pallets intercambiados' : `Movido a ${S.reefers[b.r].nombre} ${posShort(b.i)}`, {label:'Deshacer', act:'undo'});
+  else toast('Movimiento deshecho');
+}
+
+const DR = {timer:null, active:false, src:null, el:null, ghost:null, over:null, x:0, y:0, sx:0, sy:0, m:null, noClick:0, raf:0};
+function slotAt(x, y){ const el = document.elementFromPoint(x, y); return el ? el.closest('#view .slot') : null; }
+function dragStart(el, x, y){
+  DR.active = true; DR.el = el; DR.src = {r:+el.dataset.r, i:+el.dataset.i};
+  el.classList.add('lift'); document.body.classList.add('dragging');
+  const g = document.createElement('div'); g.className = 'ghost'; g.innerHTML = el.innerHTML; document.body.appendChild(g); DR.ghost = g;
+  if(navigator.vibrate) try{ navigator.vibrate(25); }catch(e){}
+  dragMove(x, y);
+  cancelAnimationFrame(DR.raf); DR.raf = requestAnimationFrame(autoScroll);
+}
+function dragMove(x, y){
+  DR.x = x; DR.y = y; if(!DR.active) return;
+  DR.ghost.style.transform = `translate(${x-37}px,${y-(touchDev?92:40)}px)`;   // en celular el pallet va sobre el dedo para verlo
+  const t = slotAt(x, y);
+  if(DR.over !== t){ DR.over && DR.over.classList.remove('over'); DR.over = t; if(t && t!==DR.el) t.classList.add('over'); }
+}
+function autoScroll(){
+  if(!DR.active) return;
+  const top = $('.top').getBoundingClientRect().bottom, bn = $('#bnav'), H = (bn && bn.offsetParent!==null) ? bn.getBoundingClientRect().top : innerHeight;
+  let dy = 0;
+  if(DR.y < top + 60) dy = -Math.ceil((top + 60 - DR.y)/6);
+  else if(DR.y > H - 70) dy = Math.ceil((DR.y - (H - 70))/6);
+  if(dy){ scrollBy(0, Math.max(-18, Math.min(18, dy))); dragMove(DR.x, DR.y); }
+  DR.raf = requestAnimationFrame(autoScroll);
+}
+function dragEnd(cancel){
+  if(!DR.active) return;
+  const t = DR.over, src = DR.src;
+  DR.active = false; cancelAnimationFrame(DR.raf);
+  DR.ghost && DR.ghost.remove(); DR.ghost = null;
+  DR.el && DR.el.classList.remove('lift'); DR.over && DR.over.classList.remove('over');
+  document.body.classList.remove('dragging');
+  DR.over = null; DR.el = null; DR.noClick = Date.now();
+  if(!cancel && t && t.dataset.r!=null) doMove(src, {r:+t.dataset.r, i:+t.dataset.i});
+}
+// Táctil: mantener presionado ~0,3 s para levantar el pallet; si el dedo se desliza antes, es scroll normal
+const view = $('#view');
+view.addEventListener('touchstart', e => {
+  const s = e.target.closest('.slot.full'); if(!s || e.touches.length>1) return;
+  const t = e.touches[0]; DR.sx = DR.x = t.clientX; DR.sy = DR.y = t.clientY;
+  clearTimeout(DR.timer); DR.timer = setTimeout(() => { DR.timer = null; dragStart(s, DR.x, DR.y); }, 300);
+}, {passive:true});
+document.addEventListener('touchmove', e => {
+  const t = e.touches[0];
+  if(DR.active){ e.preventDefault(); dragMove(t.clientX, t.clientY); return; }
+  DR.x = t.clientX; DR.y = t.clientY;
+  if(DR.timer && Math.hypot(DR.x-DR.sx, DR.y-DR.sy) > 10){ clearTimeout(DR.timer); DR.timer = null; }
+}, {passive:false});
+document.addEventListener('touchend', e => { clearTimeout(DR.timer); DR.timer = null; if(DR.active){ e.preventDefault(); dragEnd(false); } }, {passive:false});
+document.addEventListener('touchcancel', () => { clearTimeout(DR.timer); DR.timer = null; dragEnd(true); });
+view.addEventListener('contextmenu', e => { if(e.target.closest('.slot')) e.preventDefault(); });
+// Mouse: arrastrar directamente
+view.addEventListener('mousedown', e => { if(e.button!==0) return; const s = e.target.closest('.slot.full'); if(s){ DR.m = {s, x:e.clientX, y:e.clientY}; e.preventDefault(); } });
+document.addEventListener('mousemove', e => {
+  if(DR.m && !DR.active && Math.hypot(e.clientX-DR.m.x, e.clientY-DR.m.y) > 6) dragStart(DR.m.s, e.clientX, e.clientY);
+  if(DR.active) dragMove(e.clientX, e.clientY);
+});
+document.addEventListener('mouseup', () => { DR.m = null; if(DR.active) dragEnd(false); });
+
+/* ===================== Acciones ===================== */
+const ACT = {
+  zoom: el => { CFG.zoom = el.dataset.z; persist(); render(); },
+  fs: () => { try{ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }catch(e){} },
+  hl: el => { ui.hl = ui.hl===el.dataset.id ? null : el.dataset.id; render(); },
+  slot: el => { if(Date.now() - DR.noClick < 450) return; openPallet(+el.dataset.r, +el.dataset.i); },
+  undo: () => { const u = ui.undo; if(u) doMove(u.a, u.b, true); hideToast(); },
+  closeSheet: () => closeSheet(),
+  addSave: el => {
+    const r=+el.dataset.r, i=+el.dataset.i, f=readPalletForm(); if(!f) return;
+    const n = Math.max(1, Math.round(+($('#fN').value||1)));
+    const targets = freeAfter(r,i).slice(0,n);
+    const logs = targets.map(k => { const pal={...f, f:today()}; S.reefers[r].slots[k]=pal; return mkLog('AGREGAR', r, k, pal, 'Ingreso'+(f.nota?' · '+f.nota:'')); });
+    ui.lastP = f.p; closeSheet(); commit(logs);
+    toast(targets.length<n ? `Solo había ${targets.length} espacios libres; se agregaron ${targets.length}` : `${targets.length} pallet${targets.length>1?'s':''} agregado${targets.length>1?'s':''}`);
+  },
+  editSave: el => {
+    const r=+el.dataset.r, i=+el.dataset.i, f=readPalletForm(); if(!f) return;
+    const old = S.reefers[r].slots[i];
+    if(f.u===0){ if(!confirm('Quedó en 0 unidades. ¿Retirar el pallet del reefer?')) return;
+      S.reefers[r].slots[i]=null; closeSheet(); commit([mkLog('RETIRAR', r, i, old, 'Quedó en 0')]); return; }
+    const pal = {...old, ...f};
+    const d = [];
+    if(old.p!==f.p) d.push(`Producto: ${prod(old.p).nombre} → ${prod(f.p).nombre}`);
+    if(old.s!==f.s) d.push(`${empOf(prod(f.p))}: ${old.s} → ${f.s}`);
+    if(old.u!==f.u) d.push(`u: ${old.u} → ${f.u}`);
+    if((old.nota||'')!==f.nota) d.push(`Nota: ${f.nota||'(sin nota)'}`);
+    S.reefers[r].slots[i] = pal; closeSheet();
+    if(d.length){ commit([mkLog('EDITAR', r, i, pal, d.join(' · '))]); toast('Cantidad actualizada'); } else render();
+  },
+  retire: el => {
+    const r=+el.dataset.r, i=+el.dataset.i, x=S.reefers[r].slots[i];
+    if(!confirm(`¿Retirar el pallet de ${prod(x.p).nombre} (${x.u} u) de ${S.reefers[r].nombre}?`)) return;
+    S.reefers[r].slots[i]=null; closeSheet(); commit([mkLog('RETIRAR', r, i, x, 'Despacho / retiro')]); toast('Pallet retirado');
+  },
+  editProd: el => openProd(el.dataset.id),
+  pColor: el => { ui.pf.color = el.dataset.c; ui.pf.esquina = el.dataset.n; refreshPPic(); },
+  pTipo: el => { ui.pf.tipo = el.dataset.t; refreshPPic(); },
+  saveProd: el => {
+    const id = el.dataset.id;
+    const d = {cod:$('#pC').value.trim(), nombre:$('#pN').value.trim(), desc:$('#pD').value.trim(), corto:$('#pT').value.trim(),
+               color:ui.pf.color, esquina:ui.pf.esquina, tipo:ui.pf.tipo, emp:ui.pf.tipo==='caja'?'cajas':'sacos',
+               sacos:Math.round(+$('#pS').value), uds:Math.round(+$('#pU').value), kg:+$('#pK').value||0};
+    if(!d.corto) d.corto = d.nombre.replace(/^Pavo x /i,'').slice(0,7);
+    if(!d.nombre || !(d.sacos>0) || !(d.uds>0)){ toast('Completa nombre, sacos y unidades por pallet'); return; }
+    if(id){ Object.assign(prod(id), d); } else S.catalog.push({id:'p'+Date.now().toString(36), ...d});
+    closeSheet(); commit([{...mkLog('CATALOGO'), cod:d.cod, prod:d.nombre, det:(id?'Producto editado':'Producto nuevo')+`: ${d.sacos} ${d.emp} = ${d.uds} u por pallet`}]);
+  },
+  delProd: el => {
+    const id = el.dataset.id;
+    if(S.reefers.some(r=>r.slots.some(x=>x&&x.p===id))){ toast('No se puede eliminar: hay pallets de este producto en los reefers'); return; }
+    if(!confirm('¿Eliminar este producto del catálogo?')) return;
+    const p = prod(id); S.catalog = S.catalog.filter(x=>x.id!==id); closeSheet();
+    commit([{...mkLog('CATALOGO'), cod:p.cod, prod:p.nombre, det:'Producto eliminado'}]);
+  },
+  saveCfg: () => { const old=CFG.url; CFG.usr=$('#cUsr').value.trim(); CFG.url=$('#cUrl').value.trim(); persist();
+    if(CFG.url && CFG.url!==old){ toast('Conectando…'); pull(true); } else toast('Guardado'); render(); },
+  syncNow: () => { if(PEND.dirty) push(); else pull(true); },
+  saveRf: () => {
+    document.querySelectorAll('[data-rn]').forEach(inp => { const v=inp.value.trim(); if(v) S.reefers[+inp.dataset.rn].nombre=v; });
+    document.querySelectorAll('[data-rc]').forEach(inp => { const v=Math.round(+inp.value); if(v>0) S.reefers[+inp.dataset.rc].cap=Math.min(v,ROWS*COLS); });
+    commit([]); toast('Reefers guardados');
+  },
+  expInv: () => {
+    const rows = [['Reefer','Posicion','Fila (1=fondo)','Lado','Codigo','Producto','Esquina','Sacos/Cajas','Empaque','Unidades','Kg','Nota','Ingreso']];
+    S.reefers.forEach(rf => rf.slots.forEach((x,i) => { if(!x) return; const p=prod(x.p);
+      rows.push([rf.nombre, posShort(i), Math.floor(i/COLS)+1, i%COLS?'Der':'Izq', p.cod, p.nombre, p.esquina||'', x.s, empOf(p), x.u, (x.u*(p.kg||0)), x.nota||'', x.f||'']); }));
+    download(`inventario_reefers_${today()}.csv`, toCSV(rows));
+  },
+  expLog: () => {
+    const rows = [['Fecha','Usuario','Accion','Reefer','Posicion','Codigo','Producto','Sacos/Cajas','Unidades','Detalle']];
+    histRows().forEach(l => rows.push([l.srv ? l.t : new Date(l.t).toLocaleString('es-PE'), l.usr, l.acc, l.r, l.pos, l.cod, l.prod, l.s, l.u, l.det]));
+    download(`historial_reefers_${today()}.csv`, toCSV(rows));
+  },
+  srvLog: async () => { try{ toast('Cargando…'); const r = await api('GET',{action:'log', n:500}); if(r.ok){ ui.srvLog=r.log; render(); hideToast(); } else toast('Error: '+(r.error||'')); }catch(e){ toast('Sin conexión con el servidor'); } },
+  localLog: () => { ui.srvLog=null; render(); },
+  backup: () => download(`respaldo_reefers_${today()}.json`, JSON.stringify(S,null,1), 'application/json'),
+  restore: () => $('#fileIn').click(),
+  reset: () => { if(!confirm('¿Volver al mapa de la pizarra del 18-dic? Se reemplaza el mapa actual (el historial se conserva).')) return;
+    const v=S.v; S=initialState(); S.v=v; commit([{...mkLog('RESET'), det:'Mapa reiniciado al de la pizarra'}]); toast('Mapa reiniciado'); }
+};
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]');
+  if(t && t.closest('#tabs,#bnav')){ ui.tab=t.dataset.tab; render(); window.scrollTo(0,0); return; }
+  const a = e.target.closest('[data-act]');
+  if(a && ACT[a.dataset.act]){ e.preventDefault(); ACT[a.dataset.act](a); return; }
+  if(e.target.id==='ov') closeSheet();
+});
+document.addEventListener('input', e => { if(e.target.id==='hq'){ ui.hq=e.target.value; $('#hlist').innerHTML=histList(); } });
+document.addEventListener('keydown', e => { if(e.key==='Escape'){ if(DR.active) dragEnd(true); else if(ui.sheetOpen) closeSheet(); } });
+$('#fileIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value=''; if(!f) return;
+  try{ const d = migrate(JSON.parse(await f.text()));
+    if(!Array.isArray(d.reefers) || !Array.isArray(d.catalog)) throw 0;
+    if(!confirm('¿Reemplazar el mapa actual con este respaldo?')) return;
+    d.v = S.v; S = d; commit([{...mkLog('IMPORTAR'), det:'Respaldo restaurado: '+f.name}]); toast('Respaldo restaurado');
+  }catch(err){ toast('Archivo no válido'); }
+});
+
+/* ===================== Utilidades ===================== */
+let tT;
+function toast(msg, action){
+  let t=$('.toast'); if(!t){ t=document.createElement('div'); t.className='toast'; document.body.appendChild(t); }
+  t.innerHTML = `<span>${esc(msg)}</span>` + (action ? `<button data-act="${action.act}">${esc(action.label)}</button>` : '');
+  t.style.display='flex'; clearTimeout(tT); tT=setTimeout(hideToast, action ? 6000 : 3200);
+}
+function hideToast(){ const t=$('.toast'); if(t) t.style.display='none'; }
+function toCSV(rows){ return '\ufeff' + rows.map(r => r.map(c => { const s=String(c??''); return /[",;\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }).join(',')).join('\r\n'); }
+function download(name, text, type='text/csv'){ const b=new Blob([text],{type:type+';charset=utf-8'}); const a=document.createElement('a');
+  a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500); }
+
+/* ===================== Sincronización con Google Sheets (Apps Script) ===================== */
+function setSync(m){ syncMode=m; renderSync(); }
+function renderSync(){
+  const els=[$('#sync'),$('#sync2')].filter(Boolean); if(!els.length) return;
+  let cls='', txt='Solo este equipo';
+  if(CFG.url){ if(syncMode==='busy'){cls='busy';txt='Guardando…';}
+    else if(syncMode==='err'){cls='err';txt=PEND.dirty?'Sin conexión · pendiente':'Sin conexión';}
+    else if(PEND.dirty){cls='pend';txt='Pendiente';}
+    else {cls='ok';txt='Sincronizado';} }
+  els.forEach(el => el.innerHTML = `<span class="dot ${cls}"></span><span>${txt}</span>`);
+}
+async function api(method, payload){
+  if(method==='GET'){
+    const qs = Object.entries(payload).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
+    const r = await fetch(CFG.url + (CFG.url.includes('?')?'&':'?') + qs + '&_=' + Date.now());
+    return r.json();
+  }
+  const r = await fetch(CFG.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(payload)});
+  return r.json();
+}
+async function push(){
+  if(!CFG.url || syncing || !PEND.dirty) return;
+  syncing=true; setSync('busy');
+  const c=chg, n=PEND.logs.length;
+  try{
+    const res = await api('POST', {action:'save', baseV:S.v||0, state:S, logs:PEND.logs.slice(0,n)});
+    if(res.ok){
+      S.v = res.v; PEND.logs = PEND.logs.slice(n); if(chg===c) PEND.dirty=false;
+      persist(); setSync('ok');
+    } else if(res.conflict){
+      S = migrate(res.state); S.v = res.v; PEND = {dirty:false, logs:[]}; ui.undo=null; persist(); if(!DR.active) render();
+      toast('Otro equipo cambió el mapa. Se cargó lo último: repite tu cambio si no aparece.');
+      setSync('ok');
+    } else { setSync('err'); toast('Error del servidor: '+(res.error||'')); }
+  }catch(e){ setSync('err'); }
+  syncing=false;
+  if(PEND.dirty && syncMode!=='err') push();
+}
+async function pull(force){
+  if(!CFG.url || syncing) return;
+  if(PEND.dirty){ return push(); }
+  if(!force && (ui.sheetOpen || DR.active || DR.timer)) return;
+  syncing=true; if(force) setSync('busy');
+  try{
+    const res = await api('GET', {action:'get'});
+    if(res.ok){
+      if(!res.state){ PEND.dirty=true; syncing=false; persist(); return push(); }   // servidor vacío: subir este mapa
+      if(res.v !== (S.v||0)){ S=migrate(res.state); S.v=res.v; persist(); if(!ui.sheetOpen && !DR.active) render(); }
+      setSync('ok');
+    } else setSync('err');
+  }catch(e){ setSync('err'); }
+  syncing=false;
+}
+setInterval(() => { if(PEND.dirty) push(); else pull(false); }, 20000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) pull(false); });
+
+/* ===================== Inicio ===================== */
+render();
+if(CFG.url) pull(true);
+</script>
+</body>
+</html>
