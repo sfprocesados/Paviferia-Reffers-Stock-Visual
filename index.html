@@ -202,6 +202,11 @@ label input:focus,label select:focus,.step input:focus{outline:2px solid var(--b
 .forms{display:flex;gap:8px;margin-top:6px}
 .forms button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 14px}
 .forms button.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset;font-weight:600}
+/* Presentaciones en rango (6-7 kg, 7-8 kg…): sombreado gris para diferenciarlas */
+select option.rg,select.rg{background:#e9edf2;color:#4f5b6c}
+select option:not(.rg){background:#fff;color:var(--ink)}
+.prow.rg{background:#f4f6f9}
+.rgtag{display:inline-block;font-size:10.5px;font-weight:700;background:#e3e8ef;color:#5b6676;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}
 .agrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 @media (min-width:1100px){ .agrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .agrid .card{margin:0} }
 :fullscreen{background:var(--bg)}
@@ -260,7 +265,8 @@ const USUARIO = '';
 /* ▲▲▲ Con esto todos los equipos que abran la app quedan sincronizados, sin configurar nada ▲▲▲ */
 
 const ROWS = 10, COLS = 2;              // 10 filas x 2 lados por reefer (fila 1 = fondo)
-const SCHEMA = 4;
+const SCHEMA = 5;
+let MIG = false;                        // true cuando se actualizó el formato y hay que subirlo al servidor
 const K = {st:'rpv26_state', log:'rpv26_log', cfg:'rpv26_cfg', pend:'rpv26_pend'};
 
 // Colores de esquina del saco (guía "Identifica el peso por el color de la esquina del saco")
@@ -276,16 +282,81 @@ const DEFAULT_CATALOG = [
   {id:'P7',  cod:'127576', nombre:'Pavo x 7 kg',     desc:'PAVO C/M C/ASA DP CONG (7 KG)',  esquina:'Verde',        color:SW['Verde'],        tipo:'saco', corto:'7 kg',  sacos:36, uds:144, kg:7},
   {id:'P9',  cod:'127578', nombre:'Pavo x 9 kg',     desc:'PAVO C/M C/ASA FP CONG (9 KG)',  esquina:'Marrón',       color:SW['Marrón'],       tipo:'saco', corto:'9 kg',  sacos:31, uds:124, kg:9},
   {id:'P10', cod:'127579', nombre:'Pavo x 10 kg',    desc:'PAVO C/M S/ASA GP CONG (10 KG)', esquina:'Amarilla',     color:SW['Amarilla'],     tipo:'saco', corto:'10 kg', sacos:24, uds:96,  kg:10},
-  {id:'P11', cod:'127580', nombre:'Pavo x 11-12 kg', desc:'PAVO C/M S/ASA HP1 CONG (11 KG)',esquina:'Rosada',       color:SW['Rosada'],       tipo:'saco', corto:'11-12', sacos:24, uds:96,  kg:11},
+  {id:'P11', cod:'127580', nombre:'Pavo x 11 kg',    desc:'PAVO C/M S/ASA HP1 CONG (11 KG)',esquina:'Rosada',       color:SW['Rosada'],       tipo:'saco', corto:'11 kg', sacos:24, uds:96,  kg:11},
   {id:'P12', cod:'127581', nombre:'Pavo x 12 kg',    desc:'PAVO C/M S/ASA HP2 CONG (12 KG)',esquina:'Amarillo oro', color:SW['Amarillo oro'], tipo:'saco', corto:'12 kg', sacos:30, uds:90,  kg:12},
   {id:'129006', cod:'129006', nombre:'Brazo de cerdo x 6 kg congelado',      desc:'', esquina:'Blanco',       color:SW['Blanco'],         tipo:'saco', corto:'Brazo',   sacos:28, uds:168, kg:6},
   {id:'135483', cod:'135483', nombre:'Pechuga especial congelado x 3.5 kg',  desc:'', esquina:'Blanco',       color:SW['Blanco'],       tipo:'saco', corto:'Pechuga', sacos:28, uds:224, kg:3.5},
   {id:'154607', cod:'154607', nombre:'Enrollado delicia de cerdo congelado', desc:'', esquina:'Verde oscuro', color:SW['Verde oscuro'], tipo:'caja', corto:'Enroll.', sacos:36, uds:540, kg:1.3}
 ];
 
+/* Tabla "Pavo empacado nacional": código, descripción SAP, sacos x pallet, unidades x pallet y peso neto promedio x pallet.
+   Clase = peso con el que se cuenta y se ordena: en los rangos se toma el menor (6-7 kg = 6 kg, 7-8 kg = 7 kg). */
+const TABLA_PAVO = [
+  // cod,     nombre,             descripción SAP,                      esquina,        corto,  sacos, uds, clase, rango, peso neto pallet
+  ['127564','Pavo x 4-5 kg',   'PAVO C/M C/ASA CONG (4-5KG)',         'Negra',        '4-5',   36, 216,  4, true,   972],
+  ['127574','Pavo x 5 kg',     'PAVO C/M C/ASA BP CONG (5 KG)',       'Roja',         '5 kg',  32, 192,  5, false,  960],
+  ['127565','Pavo x 5-6 kg',   'PAVO C/M C/ASA B CONG (5-6KG)',       'Roja',         '5-6',   32, 192,  5, true,  1056],
+  ['127575','Pavo x 6 kg',     'PAVO C/M C/ASA CP CONG (6 KG)',       'Celeste',      '6 kg',  40, 160,  6, false,  960],
+  ['127566','Pavo x 6-7 kg',   'PAVO C/M C/ASA C CONG (6-7KG)',       'Celeste',      '6-7',   40, 160,  6, true,  1040],
+  ['127576','Pavo x 7 kg',     'PAVO C/M C/ASA DP CONG (7 KG)',       'Verde',        '7 kg',  36, 144,  7, false, 1008],
+  ['127567','Pavo x 7-8 kg',   'PAVO C/M C/ASA D CONG (7-8KG)',       'Verde',        '7-8',   36, 144,  7, true,  1080],
+  ['127577','Pavo x 8 kg',     'PAVO C/M C/ASA EP CONG (8 KG)',       'Naranja',      '8 kg',  35, 140,  8, false, 1120],
+  ['127568','Pavo x 8-9 kg',   'PAVO C/M C/ASA E CONG (8-9KG)',       'Naranja',      '8-9',   31, 124,  8, true,  1054],
+  ['127578','Pavo x 9 kg',     'PAVO C/M C/ASA FP CONG (9 KG)',       'Marrón',       '9 kg',  31, 124,  9, false, 1116],
+  ['127569','Pavo x 9-10 kg',  'PAVO C/M C/ASA F CONG (9-10KG)',      'Marrón',       '9-10',  28, 112,  9, true,  1064],
+  ['127579','Pavo x 10 kg',    'PAVO C/M S/ASA GP CONG (10 KG)',      'Amarilla',     '10 kg', 24,  96, 10, false,  960],
+  ['127570','Pavo x 10-11 kg', 'PAVO C/M S/ASA G CONG (10-11KG)',     'Amarilla',     '10-11', 24,  96, 10, true,  1008],
+  ['127580','Pavo x 11 kg',    'PAVO C/M S/ASA HP1 CONG (11 KG)',     'Rosada',       '11 kg', 24,  96, 11, false, 1056],
+  ['127571','Pavo x 11-12 kg', 'PAVO C/M S/ASA H1 CONG (11-12KG)',    'Rosada',       '11-12', 24,  96, 11, true,  1104],
+  ['127572','Pavo x 12-13 kg', 'PAVO C/M S/ASA H2 CONG (12-13KG)',    'Amarillo oro', '12-13', 30,  90, 12, true,  1125]
+];
+/* Agrega los códigos que faltan y completa los que ya existen (no toca pallets, nombres ni colores elegidos) */
+function addTabla(st){
+  const cat = st.catalog || (st.catalog = []);
+  TABLA_PAVO.forEach(([cod,nombre,desc,esq,corto,sacos,uds,clase,rango,pn]) => {
+    const p = cat.find(x => String(x.cod||'').trim() === cod);
+    if(p){
+      Object.assign(p, {desc, sacos, uds, kg:clase, clase, rango, pesoNeto:pn});
+      if(!p.esquina){ p.esquina = esq; p.color = SW[esq]; }
+      if(p.id==='P11' && /11-12/.test(p.nombre||'')){ p.nombre = nombre; p.corto = corto; }   // 127580 es HP1 (11 kg)
+    } else {
+      cat.push({id:'T'+cod, cod, nombre, desc, esquina:esq, color:SW[esq], tipo:'saco', emp:'sacos', corto, sacos, uds, kg:clase, clase, rango, pesoNeto:pn});
+    }
+  });
+  const p12 = cat.find(x => String(x.cod||'') === '127581');
+  if(p12 && p12.clase==null){ p12.clase = 12; p12.rango = false; }
+}
+/* Clase de peso para ordenar: usa la de la tabla o la deduce del nombre ("Pavo x 8 kg", "Pavo x 8-9 kg"). Sin clase = "otros" */
+function classOf(p){
+  if(p.clase!=null && p.clase!=='') return {c:+p.clase, r:!!p.rango};
+  const t = (p.nombre||'') + ' ' + (p.desc||'');
+  if(!/pavo/i.test(t)) return {c:null, r:false};
+  const m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:-\s*(\d+(?:[.,]\d+)?))?\s*kg/i);
+  return m ? {c:Math.floor(parseFloat(m[1].replace(',','.'))), r:!!m[2]} : {c:null, r:false};
+}
+/* Pavos de menor a mayor peso (primero la presentación fija, luego el rango) y al final los demás productos */
+function sortedCatalog(){
+  return S.catalog.map((p,i) => ({p, i, k:classOf(p)})).sort((a,b) => {
+    const ca = a.k.c==null ? 1e9 : a.k.c, cb = b.k.c==null ? 1e9 : b.k.c;
+    if(ca!==cb) return ca-cb;
+    if(a.k.r!==b.k.r) return a.k.r ? 1 : -1;
+    return a.i-b.i;
+  }).map(x => x.p);
+}
+function prodOptions(sel){
+  let html = '', g;
+  sortedCatalog().forEach(p => {
+    const k = classOf(p), grp = k.c==null ? 'Otros productos' : `Pavo ${k.c} kg`;
+    if(grp!==g){ if(g!==undefined) html += '</optgroup>'; html += `<optgroup label="${esc(grp)}">`; g = grp; }
+    html += `<option value="${esc(p.id)}"${p.id===sel?' selected':''}${k.r?' class="rg"':''}>${esc(p.nombre)}${p.cod?' · '+esc(p.cod):''}</option>`;
+  });
+  return html + (g!==undefined ? '</optgroup>' : '');
+}
+
 /* Mapa inicial según la pizarra (18-dic-2026). col 0 = izquierda, 1 = derecha; filas desde el fondo */
 function initialState(){
   const st = {v:0, schema:SCHEMA, upd:new Date().toISOString(), catalog:DEFAULT_CATALOG.map(p => ({...p, emp:p.tipo==='caja'?'cajas':'sacos'})), reefers:[]};
+  addTabla(st);
   for(let n=1;n<=8;n++) st.reefers.push({n, nombre:'Reefer '+n, cap:18, slots:Array(ROWS*COLS).fill(null)});
   const put=(r,col,from,to,p)=>{ for(let row=from;row<=to;row++){ const pr=st.catalog.find(x=>x.id===p);
     st.reefers[r-1].slots[row*COLS+col]={p, s:pr.sacos, u:pr.uds, nota:'', f:'2026-12-18'}; } };
@@ -300,21 +371,27 @@ function initialState(){
 }
 /* Actualiza datos guardados por la versión anterior (símbolos círculo/X) al formato de pallets */
 function migrate(st){
-  if(!st || st.schema===SCHEMA) return st;
-  if((st.schema||1) < 4){   // Enrollado delicia: 36 cajas = 540 u (15 u/caja), 1.3 kg/u
+  if(!st || (st.schema||1) >= SCHEMA) return st;
+  const old = st.schema || 1;
+  if(old < 4){
+    // Enrollado delicia: 36 cajas = 540 u (15 u/caja), 1.3 kg/u
     const e = (st.catalog||[]).find(p=>p.id==='154607');
     if(e){ if(e.uds===270) e.uds=540; if(!e.kg) e.kg=1.3; }
     (st.reefers||[]).forEach(rf => rf.slots.forEach(x => { if(x && x.p==='154607' && x.u===Math.round(x.s*7.5)) x.u = x.s*15; }));
+    (st.catalog||[]).forEach(p => {
+      const d = DEFAULT_CATALOG.find(x=>x.id===p.id);
+      if(d){ Object.assign(p, {cod:p.cod||d.cod, desc:d.desc, esquina:d.esquina, color:d.color, tipo:d.tipo, corto:d.corto}); }
+      else { p.tipo = p.emp==='cajas' ? 'caja' : 'saco'; p.corto = p.corto || String(p.nombre||'').replace(/^Pavo x /i,'').slice(0,7); p.esquina = p.esquina||''; p.desc = p.desc||''; }
+      p.emp = p.tipo==='caja' ? 'cajas' : 'sacos'; delete p.forma;
+    });
   }
-  (st.catalog||[]).forEach(p => {
-    const d = DEFAULT_CATALOG.find(x=>x.id===p.id);
-    if(d){ Object.assign(p, {cod:p.cod||d.cod, desc:d.desc, esquina:d.esquina, color:d.color, tipo:d.tipo, corto:d.corto}); }
-    else { p.tipo = p.emp==='cajas' ? 'caja' : 'saco'; p.corto = p.corto || String(p.nombre||'').replace(/^Pavo x /i,'').slice(0,7); p.esquina = p.esquina||''; p.desc = p.desc||''; }
-    p.emp = p.tipo==='caja' ? 'cajas' : 'sacos'; delete p.forma;
-  });
-  st.schema = SCHEMA;
+  if(old < 5) addTabla(st);   // códigos de la tabla de pavo
+  st.schema = SCHEMA; MIG = true;
   return st;
 }
+function migLog(){ return {...mkLog('CATALOGO'), det:'v2.2: códigos de la tabla de pavo agregados; catálogo ordenado por peso'}; }
+/* Tras cargar un mapa en formato anterior: se marca para subirlo ya actualizado */
+function markMig(){ if(!MIG) return; MIG = false; const l = migLog(); LOG.unshift(l); PEND.logs.push(l); PEND.dirty = true; persist(); }
 
 /* ===================== Estado ===================== */
 const $ = s => document.querySelector(s);
@@ -369,6 +446,7 @@ function mkLog(acc, r, i, pal, det){
 }
 function commit(logs){
   S.upd = new Date().toISOString();
+  if(MIG){ MIG = false; logs = [migLog(), ...(logs||[])]; }
   if(logs && logs.length){ LOG.unshift(...logs.slice().reverse()); PEND.logs.push(...logs); }
   PEND.dirty = true; chg++;
   persist(); render(); push();
@@ -487,7 +565,7 @@ function slotHTML(ri, i, x){
 }
 
 function viewMapa(T){
-  const chips = S.catalog.filter(p => T.byP[p.id]).map(p =>
+  const chips = sortedCatalog().filter(p => T.byP[p.id]).map(p =>
     `<button class="chip ${ui.hl===p.id?'on':''}" data-act="hl" data-id="${esc(p.id)}" title="${esc(p.nombre)}">${palSvg(p,26)}<span>${esc(p.corto)}${p.esquina&&/^Pavo/i.test(p.nombre)?' · '+esc(p.esquina):''}</span><b>${T.byP[p.id].pal}</b></button>`).join('');
   const z = CFG.zoom||'m';
   const fsOk = !!document.documentElement.requestFullscreen;
@@ -514,7 +592,7 @@ function viewMapa(T){
 
 function viewResumen(T){
   const maxU = Math.max(1, ...Object.values(T.byP).map(b=>b.u));
-  const rowsP = S.catalog.filter(p => T.byP[p.id]).map(p => { const b=T.byP[p.id];
+  const rowsP = sortedCatalog().filter(p => T.byP[p.id]).map(p => { const b=T.byP[p.id];
     return `<tr><td><div class="pn">${palSvg(p,32)}<div>${esc(p.nombre)}<div class="muted">${[p.cod,p.esquina].filter(Boolean).map(esc).join(' · ')}</div></div></div></td>
       <td>${b.pal}</td><td class="hs">${fmt(b.s)} <span class="muted">${empOf(p)}</span></td><td>${fmt(b.u)}<div class="mbar"><i style="width:${Math.round(b.u/maxU*100)}%"></i></div></td><td>${p.kg?fmt(b.kg):'—'}</td></tr>`; }).join('');
   const rowsR = S.reefers.map((rf,ri) => { const R=T.byR[ri];
@@ -525,7 +603,7 @@ function viewResumen(T){
     <div class="card"><h3>Por producto</h3><div class="scroll"><table>
       <tr><th>Producto</th><th>Pallets</th><th class="hs">Sacos/cajas</th><th>Unidades</th><th>Kg</th></tr>${rowsP}
       <tr class="tot"><td>Total</td><td>${T.pal}</td><td class="hs">${fmt(T.s)}</td><td>${fmt(T.u)}</td><td>${fmt(T.kg)}</td></tr></table></div>
-      <p class="muted">Kg aproximados: unidades × peso de la presentación (11-12 kg se cuenta como 11 kg).</p></div>
+      <p class="muted">Kg aproximados: unidades × peso de la presentación (en los rangos se toma el menor: 6-7 kg = 6 kg, 7-8 kg = 7 kg).</p></div>
     <div class="card"><h3>Por reefer</h3><div class="scroll"><table>
       <tr><th>Reefer</th><th>Pallets</th><th>Unidades</th><th>Kg</th></tr>${rowsR}
       <tr class="tot"><td>Total</td><td>${T.pal}</td><td>${fmt(T.u)}</td><td>${fmt(T.kg)}</td></tr></table></div></div>
@@ -564,9 +642,10 @@ function viewHistorial(){
 }
 
 function viewCatalogo(T){
-  const list = S.catalog.map(p => `<div class="prow">${palSvg(p,44)}<div class="grow"><b>${esc(p.nombre)}</b>
-      <span class="muted">${[p.cod, p.esquina&&('esquina '+p.esquina)].filter(Boolean).map(esc).join(' · ')}${p.desc?'<br>'+esc(p.desc):''}<br>${p.sacos} ${empOf(p)} = ${fmt(p.uds)} u por pallet${p.kg?' · '+fmt(p.kg)+' kg/u':''}${T.byP[p.id]?' · <b>'+T.byP[p.id].pal+' pallets</b>':''}</span></div>
-      <button class="btn sm" data-act="editProd" data-id="${esc(p.id)}">Editar</button></div>`).join('');
+  const list = sortedCatalog().map(p => { const k = classOf(p);
+    return `<div class="prow${k.r?' rg':''}">${palSvg(p,44)}<div class="grow"><b>${esc(p.nombre)}${k.r?`<span class="rgtag">cuenta como ${k.c} kg</span>`:''}</b>
+      <span class="muted">${[p.cod, p.esquina&&('esquina '+p.esquina)].filter(Boolean).map(esc).join(' · ')}${p.desc?'<br>'+esc(p.desc):''}<br>${p.sacos} ${empOf(p)} × ${fmt(upr(p))} u = ${fmt(p.uds)} u por pallet${p.kg?' · '+fmt(p.kg)+' kg/u':''}${p.pesoNeto?' · peso neto prom. '+fmt(p.pesoNeto)+' kg':''}${T.byP[p.id]?' · <b>'+T.byP[p.id].pal+' pallets</b>':''}</span></div>
+      <button class="btn sm" data-act="editProd" data-id="${esc(p.id)}">Editar</button></div>`; }).join('');
   return `<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px"><h3 style="margin:0">Productos y presentaciones</h3>
     <button class="btn pri sm" data-act="editProd" data-id="">+ Nuevo producto</button></div>
     <div class="plist">${list}</div>
@@ -586,7 +665,7 @@ function viewAjustes(){
       <div class="btns" style="margin-top:14px"><button class="btn pri" data-act="saveRf">Guardar reefers</button></div>
       <p class="muted" style="margin-bottom:0">Espacios libres = capacidad referencial − pallets. Cada reefer admite hasta ${ROWS*COLS} posiciones para cuando entra alguno más acomodando.</p></div>
     </div>
-    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.1</p>`;
+    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.2</p>`;
 }
 
 /* ===================== Hoja: pallet (agregar / editar cantidad) ===================== */
@@ -598,7 +677,7 @@ function openPallet(r, i){
   const rf = S.reefers[r], x = rf.slots[i], add = !x;
   const pid = x ? x.p : (ui.lastP && S.catalog.some(p=>p.id===ui.lastP) ? ui.lastP : (S.catalog[0]||{}).id);
   if(!pid){ toast('Primero crea un producto en Catálogo'); return; }
-  const opts = S.catalog.map(p => `<option value="${esc(p.id)}" ${p.id===pid?'selected':''}>${esc(p.nombre)}${p.cod?' · '+esc(p.cod):''}</option>`).join('');
+  const opts = prodOptions(pid);
   const free = freeAfter(r,i).length;
   openSheet(`<h3>${add?'Agregar pallet':'Editar pallet'} · ${esc(rf.nombre)}</h3>
     <div class="muted">${posLong(i)}</div>
@@ -616,10 +695,11 @@ function openPallet(r, i){
                <button class="btn red wide" data-act="retire" data-r="${r}" data-i="${i}">Retirar pallet (despacho)</button>`}
       <button class="btn wide" data-act="closeSheet">Cancelar</button></div>`);
   const fP=$('#fP'), fS=$('#fS'), fU=$('#fU');
-  const refresh = () => { const p=prod(fP.value), e=empOf(p);
+  const refresh = () => { const p=prod(fP.value), e=empOf(p), k=classOf(p);
     $('#fPic').innerHTML = palSvg(p,58);
     $('#fEmp').textContent = e==='cajas' ? 'Cajas' : 'Sacos';
-    $('#fInfo').innerHTML = `<b>${esc(p.nombre)}</b>${p.cod?'<br>Código '+esc(p.cod):''}${p.esquina&&p.tipo==='saco'?' · esquina '+esc(p.esquina):''}<br>Completo: <b>${p.sacos} ${e} = ${p.uds} u</b> (${fmt(upr(p))} u por ${e==='cajas'?'caja':'saco'})`; };
+    fP.classList.toggle('rg', k.r);
+    $('#fInfo').innerHTML = `<b>${esc(p.nombre)}</b>${k.r?`<span class="rgtag">cuenta como ${k.c} kg</span>`:''}${p.cod?'<br>Código '+esc(p.cod):''}${p.esquina&&p.tipo==='saco'?' · esquina '+esc(p.esquina):''}<br>Completo: <b>${p.sacos} ${e} = ${p.uds} u</b> (${fmt(upr(p))} u por ${e==='cajas'?'caja':'saco'})${p.pesoNeto?'<br>Peso neto prom.: '+fmt(p.pesoNeto)+' kg/pallet':''}`; };
   const calcU = () => { const p=prod(fP.value); if(fS.value!=='') fU.value = Math.round((+fS.value)*upr(p)); };
   const setFull = () => { const p=prod(fP.value); fS.value=p.sacos; fU.value=p.uds; };
   if(x){ fS.value=x.s; fU.value=x.u; } else setFull();
@@ -637,7 +717,7 @@ function readPalletForm(){
 
 /* ===================== Hoja: producto ===================== */
 function openProd(id){
-  const p = id ? prod(id) : {id:'', cod:'', nombre:'', desc:'', esquina:'Roja', color:SW['Roja'], tipo:'saco', corto:'', sacos:'', uds:'', kg:''};
+  const p = id ? prod(id) : {id:'', cod:'', nombre:'', desc:'', esquina:'Roja', color:SW['Roja'], tipo:'saco', corto:'', sacos:'', uds:'', kg:'', pesoNeto:''};
   ui.pf = {color:p.color, esquina:p.esquina, tipo:p.tipo};
   const sw = SWATCHES.map(([n,c]) => `<button type="button" class="sw ${c===p.color?'on':''}" data-act="pColor" data-c="${c}" data-n="${esc(n)}"><i style="background:${c}"></i>${esc(n)}</button>`).join('');
   openSheet(`<h3>${id?'Editar producto':'Nuevo producto'}</h3>
@@ -652,7 +732,8 @@ function openProd(id){
     <label>Color de esquina del saco / franja de la caja</label><div class="swatches">${sw}</div>
     <div class="row2"><label>Sacos/cajas por pallet<input id="pS" type="number" inputmode="numeric" min="1" value="${p.sacos}"></label>
       <label>Unidades por pallet<input id="pU" type="number" inputmode="numeric" min="1" value="${p.uds}"></label></div>
-    <label>Kg por unidad (para el total de kg)<input id="pK" type="number" inputmode="decimal" min="0" step="0.1" value="${p.kg}"></label>
+    <div class="row2"><label>Kg por unidad (para el total; en rangos el menor)<input id="pK" type="number" inputmode="decimal" min="0" step="0.1" value="${p.kg}"></label>
+      <label>Peso neto prom. por pallet (kg)<input id="pW" type="number" inputmode="decimal" min="0" step="1" value="${p.pesoNeto||''}"></label></div>
     <div class="actions"><button class="btn pri wide" data-act="saveProd" data-id="${esc(id)}">Guardar</button>
       ${id ? `<button class="btn red wide" data-act="delProd" data-id="${esc(id)}">Eliminar producto</button>` : ''}
       <button class="btn wide" data-act="closeSheet">Cancelar</button></div>`);
@@ -779,7 +860,7 @@ const ACT = {
     const id = el.dataset.id;
     const d = {cod:$('#pC').value.trim(), nombre:$('#pN').value.trim(), desc:$('#pD').value.trim(), corto:$('#pT').value.trim(),
                color:ui.pf.color, esquina:ui.pf.esquina, tipo:ui.pf.tipo, emp:ui.pf.tipo==='caja'?'cajas':'sacos',
-               sacos:Math.round(+$('#pS').value), uds:Math.round(+$('#pU').value), kg:+$('#pK').value||0};
+               sacos:Math.round(+$('#pS').value), uds:Math.round(+$('#pU').value), kg:+$('#pK').value||0, pesoNeto:+$('#pW').value||0};
     if(!d.corto) d.corto = d.nombre.replace(/^Pavo x /i,'').slice(0,7);
     if(!d.nombre || !(d.sacos>0) || !(d.uds>0)){ toast('Completa nombre, sacos y unidades por pallet'); return; }
     if(id){ Object.assign(prod(id), d); } else S.catalog.push({id:'p'+Date.now().toString(36), ...d});
@@ -816,7 +897,7 @@ const ACT = {
   backup: () => download(`respaldo_reefers_${today()}.json`, JSON.stringify(S,null,1), 'application/json'),
   restore: () => $('#fileIn').click(),
   reset: () => { if(!confirm('¿Volver al mapa de la pizarra del 18-dic? Se reemplaza el mapa actual (el historial se conserva).')) return;
-    const v=S.v; S=initialState(); S.v=v; commit([{...mkLog('RESET'), det:'Mapa reiniciado al de la pizarra'}]); toast('Mapa reiniciado'); }
+    const v=S.v, cat=S.catalog; S=initialState(); S.v=v; S.catalog=cat; commit([{...mkLog('RESET'), det:'Mapa reiniciado al de la pizarra'}]); toast('Mapa reiniciado'); }
 };
 
 document.addEventListener('click', e => {
@@ -879,8 +960,8 @@ async function push(){
     if(res.ok){
       S.v = res.v; PEND.logs = PEND.logs.slice(n); if(chg===c) PEND.dirty=false;
       persist(); setSync('ok');
-    } else if(res.conflict){
-      S = migrate(res.state); S.v = res.v; PEND = {dirty:false, logs:[]}; ui.undo=null; persist(); if(!DR.active) render();
+    } else if(res.conflict && res.state){
+      S = migrate(res.state); S.v = res.v; PEND = {dirty:false, logs:[]}; ui.undo=null; markMig(); persist(); if(!DR.active) render();
       toast('Otro equipo cambió el mapa. Se cargó lo último: repite tu cambio si no aparece.');
       setSync('ok');
     } else { setSync('err'); toast('Error del servidor: '+(res.error||'')); }
@@ -899,6 +980,7 @@ async function pull(force){
       if(!res.state){ PEND.dirty=true; syncing=false; persist(); return push(); }   // servidor vacío: subir este mapa
       if(res.v !== (S.v||0)){ S=migrate(res.state); S.v=res.v; persist(); if(!ui.sheetOpen && !DR.active) render(); }
       setSync('ok');
+      if(MIG){ markMig(); syncing=false; return push(); }   // subir el catálogo actualizado
     } else setSync('err');
   }catch(e){ setSync('err'); }
   syncing=false;
