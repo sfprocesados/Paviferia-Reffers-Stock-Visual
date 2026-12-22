@@ -39,6 +39,9 @@ svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;str
 .mbrand small{font-size:11.5px;opacity:.7;display:block}
 .top .grow{flex:1}
 .top .sync{color:#dbe5f1}
+.who{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;border-radius:9px;padding:6px 10px;font-size:12.5px;font-weight:600;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+.who.no{background:var(--warn);border-color:var(--warn)}
+@media (max-width:480px){.mbrand small,.mbrand .logo{display:none}.who{max-width:92px}}
 /* Menú desplegable (solo PC) */
 .menu{position:relative}
 .mbtn{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;border-radius:10px;padding:8px 12px 8px 10px;font-weight:600}
@@ -188,7 +191,7 @@ label input:focus,label select:focus,.step input:focus{outline:2px solid var(--b
 .hitem{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line2);font-size:13.5px}
 .tag{font-size:10.5px;font-weight:750;border-radius:6px;padding:3px 7px;background:var(--line2);align-self:start;margin-top:1px;letter-spacing:.3px}
 .tag.AGREGAR{background:#e3f5ec;color:#12764a}.tag.RETIRAR{background:#fde7ea;color:#b31d2e}
-.tag.MOVER,.tag.INTERCAMBIAR{background:#e6eefc;color:#2856b8}.tag.EDITAR{background:#fff1dc;color:#9a5c00}
+.tag.MOVER,.tag.INTERCAMBIAR{background:#e6eefc;color:#2856b8}.tag.EDITAR{background:#fff1dc;color:#9a5c00}.tag.NO_APLICADO{background:var(--red);color:#fff}
 .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:10px}
 .prow{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px}
 .prow svg{width:44px;height:auto;flex:0 0 auto}
@@ -248,7 +251,8 @@ body.fit-xs .slot .nt{width:4px;height:4px;top:1px;left:1px}
     <div class="menu" id="menu"><button class="mbtn" data-act="menu" aria-haspopup="true"><span id="mcur"></span><svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
       <div class="mlist" id="mlist" role="menu"></div></div>
     <div class="grow"></div>
-    <div class="sync" id="sync2"></div>
+    <button class="who" id="who" data-act="who" title="Quién usa este equipo"></button>
+    <div class="sync" id="sync2" data-act="syncTap"></div>
   </header>
   <main id="view"></main>
 </div>
@@ -260,14 +264,14 @@ body.fit-xs .slot .nt{width:4px;height:4px;top:1px;left:1px}
 /* ===================== Configuración base ===================== */
 /* ▼▼▼ PEGA AQUÍ LA URL DE TU APPS SCRIPT (la que termina en /exec), entre las comillas ▼▼▼ */
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbydk388uaUccCBlpasRsBbFYf6f1EL1nKnUsywQNdylBZHnNOu8YbMF39-F06Pfasx8/exec';
-/* Nombre que queda registrado en el historial (opcional) */
+/* Nombre fijo para el historial (opcional). Vacío = cada equipo escribe el suyo en la app */
 const USUARIO = '';
 /* ▲▲▲ Con esto todos los equipos que abran la app quedan sincronizados, sin configurar nada ▲▲▲ */
 
 const ROWS = 10, COLS = 2;              // 10 filas x 2 lados por reefer (fila 1 = fondo)
 const SCHEMA = 5;
 let MIG = false;                        // true cuando se actualizó el formato y hay que subirlo al servidor
-const K = {st:'rpv26_state', log:'rpv26_log', cfg:'rpv26_cfg', pend:'rpv26_pend'};
+const K = {st:'rpv26_state', log:'rpv26_log', cfg:'rpv26_cfg', pend:'rpv26_pend', conf:'rpv26_conf'};
 
 // Colores de esquina del saco (guía "Identifica el peso por el color de la esquina del saco")
 const SWATCHES = [
@@ -391,20 +395,23 @@ function migrate(st){
 }
 function migLog(){ return {...mkLog('CATALOGO'), det:'v2.2: códigos de la tabla de pavo agregados; catálogo ordenado por peso'}; }
 /* Tras cargar un mapa en formato anterior: se marca para subirlo ya actualizado */
-function markMig(){ if(!MIG) return; MIG = false; const l = migLog(); LOG.unshift(l); PEND.logs.push(l); PEND.dirty = true; persist(); }
+function markMig(){ if(!MIG) return; MIG = false; const l = migLog(); LOG.unshift(l); addOp({logs:[l], slots:[], cat:[], rf:[]}); SNAP = JSON.stringify(S); persist(); }
 
 /* ===================== Estado ===================== */
 const $ = s => document.querySelector(s);
 const jget = (k,d) => { try{ const v=JSON.parse(localStorage.getItem(k)); return v ?? d; }catch(e){ return d; } };
 let S = migrate(jget(K.st, null)) || initialState();
 let LOG = jget(K.log, []);
-let CFG = Object.assign({usr:'', url:'', zoom:''}, jget(K.cfg, {}));
+let CFG = Object.assign({usr:'', url:'', zoom:'', key:''}, jget(K.cfg, {}));
 CFG.url = APPS_SCRIPT_URL.trim();
-CFG.usr = USUARIO.trim();
+if(USUARIO.trim()) CFG.usr = USUARIO.trim();
 if(!CFG.zoom) CFG.zoom = innerWidth < 600 ? 'm' : (innerWidth >= 1500 ? 'l' : 'm');
-let PEND = jget(K.pend, {dirty:false, logs:[]});
+/* Pendientes: ops = cambios sin confirmar por el servidor (cada uno con su antes y después); logs = pendientes de la v2.2 */
+let PEND = Object.assign({dirty:false, logs:[], ops:[]}, jget(K.pend, {}));
+let CONF = jget(K.conf, []);            // cambios que no se pudieron aplicar y falta avisar
+let SNAP = JSON.stringify(S);           // último estado registrado, para saber qué cambió en cada acción
 let ui = {tab:'mapa', hl:null, sheetOpen:false, lastP:null, hq:'', srvLog:null, undo:null};
-let chg = 0, syncing = false, syncMode = 'off';
+let syncing = false, syncMode = 'off';
 const touchDev = matchMedia('(pointer:coarse)').matches;
 
 function persist(){
@@ -413,6 +420,7 @@ function persist(){
     localStorage.setItem(K.log, JSON.stringify(LOG.slice(0,1000)));
     localStorage.setItem(K.pend, JSON.stringify(PEND));
     localStorage.setItem(K.cfg, JSON.stringify(CFG));
+    localStorage.setItem(K.conf, JSON.stringify(CONF));
   }catch(e){}
 }
 function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -444,11 +452,68 @@ function mkLog(acc, r, i, pal, det){
   return {t:new Date().toISOString(), usr:CFG.usr||'', acc, r:r!=null ? S.reefers[r].nombre : '', pos:i!=null ? posShort(i) : '',
           cod:p.cod||'', prod:p.nombre||'', s:pal ? pal.s : '', u:pal ? pal.u : '', det:det||''};
 }
+/* ---------- Cambios pendientes: se guardan uno por uno para reaplicarlos si otro equipo guardó antes ---------- */
+const canon = v => JSON.stringify(v ?? null, (k,x) => x && typeof x==='object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort((a,b)=>a[0]<b[0]?-1:1)) : x);
+const same = (a, b) => canon(a) === canon(b);
+const clone = v => JSON.parse(JSON.stringify(v ?? null));
+function addOp(op){
+  op.id = Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+  PEND.ops.push(op); S.done = [...(S.done||[]), op.id].slice(-300); PEND.dirty = true;   // S.done viaja al servidor: evita repetir un cambio ya guardado
+}
+function diffOps(logs){
+  const old = JSON.parse(SNAP), slots = [], cat = [], rf = [];
+  const rd = R => ({nombre:R.nombre, cap:R.cap});
+  S.reefers.forEach((R,r) => { const O = old.reefers[r]; if(!O) return;
+    if(!same(rd(R), rd(O))) rf.push({r, a:rd(O), d:rd(R)});
+    R.slots.forEach((x,i) => { if(!same(x, O.slots[i])) slots.push({r, i, a:clone(O.slots[i]), d:clone(x)}); }); });
+  new Set([...old.catalog, ...S.catalog].map(p=>p.id)).forEach(id => {
+    const a = old.catalog.find(p=>p.id===id), d = S.catalog.find(p=>p.id===id);
+    if(!same(a,d)) cat.push({id, a:clone(a), d:clone(d)}); });
+  // varios pallets agregados de una vez: cada uno es independiente
+  if(slots.length>1 && slots.length===logs.length && !cat.length && !rf.length && logs.every(l=>l.acc==='AGREGAR'))
+    return slots.map((c,k) => ({logs:[logs[k]], slots:[c], cat:[], rf:[]}));
+  return slots.length || cat.length || rf.length || logs.length ? [{logs, slots, cat, rf}] : [];
+}
+/* Aplica un cambio completo o nada: solo si lo que toca sigue como estaba cuando se hizo */
+function applyOp(st, op){
+  const inCat = id => st.catalog.find(p=>p.id===id);
+  if(op.slots.some(c => !st.reefers[c.r] || !same(st.reefers[c.r].slots[c.i], c.a))) return false;
+  if(op.rf.some(c => !st.reefers[c.r] || !same({nombre:st.reefers[c.r].nombre, cap:st.reefers[c.r].cap}, c.a))) return false;
+  if(op.cat.some(c => !same(inCat(c.id), c.a))) return false;
+  const t = clone(st);
+  op.cat.forEach(c => { const k = t.catalog.findIndex(p=>p.id===c.id);
+    if(!c.d) t.catalog.splice(k,1); else if(k<0) t.catalog.push(clone(c.d)); else t.catalog[k] = clone(c.d); });
+  op.slots.forEach(c => { t.reefers[c.r].slots[c.i] = clone(c.d); });
+  op.rf.forEach(c => Object.assign(t.reefers[c.r], c.d));
+  const ids = new Set(t.catalog.map(p=>p.id));
+  if(op.slots.some(c => c.d && !ids.has(c.d.p))) return false;
+  if(op.cat.some(c => !c.d && t.reefers.some(R=>R.slots.some(x=>x && x.p===c.id)))) return false;
+  st.catalog = t.catalog; st.reefers = t.reefers;
+  return true;
+}
+/* Toma el mapa del servidor y vuelve a aplicar encima lo pendiente de este equipo */
+function rebase(server, v){
+  const st = migrate(server); st.v = v;
+  const done = st.done || [], keep = [], fail = [...PEND.logs];
+  PEND.ops.forEach(op => { if(done.includes(op.id)) return;           // ya estaba guardado (se perdió la respuesta)
+    if(applyOp(st, op)){ keep.push(op); done.push(op.id); } else fail.push(...op.logs); });
+  st.done = done.slice(-300); S = st; ui.undo = null;
+  PEND = {dirty:keep.length>0, logs:[], ops:keep};
+  if(fail.length){
+    CONF.push(...fail);
+    const logs = fail.map(l => ({...l, t:new Date().toISOString(), acc:'NO_APLICADO', det:`${l.acc} no aplicado: otro equipo cambió antes esa posición${l.det?' · '+l.det:''}`}));
+    LOG.unshift(...logs.slice().reverse()); addOp({logs, slots:[], cat:[], rf:[]});
+  }
+  SNAP = JSON.stringify(S); markMig(); persist();
+}
 function commit(logs){
+  logs = logs || [];
   S.upd = new Date().toISOString();
-  if(MIG){ MIG = false; logs = [migLog(), ...(logs||[])]; }
-  if(logs && logs.length){ LOG.unshift(...logs.slice().reverse()); PEND.logs.push(...logs); }
-  PEND.dirty = true; chg++;
+  S.done = JSON.parse(SNAP).done || [];
+  if(MIG){ MIG = false; logs = [migLog(), ...logs]; }
+  if(logs.length) LOG.unshift(...logs.slice().reverse());
+  diffOps(logs).forEach(addOp);
+  SNAP = JSON.stringify(S);
   persist(); render(); push();
 }
 
@@ -656,6 +721,9 @@ function viewAjustes(){
   const rfs = S.reefers.map((rf,ri) => `<div class="row2"><label>Nombre<input data-rn="${ri}" value="${esc(rf.nombre)}"></label>
       <label>Capacidad referencial<input data-rc="${ri}" type="number" min="1" max="${ROWS*COLS}" value="${rf.cap}"></label></div>`).join('');
   return `<div class="agrid"><div>
+    <div class="card" style="margin-bottom:16px"><h3>Este equipo</h3>
+      <p class="muted" style="margin:0 0 10px">Los cambios se registran a nombre de: <b>${esc(CFG.usr||'(sin nombre)')}</b></p>
+      <button class="btn" data-act="who">Cambiar nombre${CFG.key?' o clave':''}</button></div>
     <div class="card"><h3>Respaldo</h3><div class="btns">
       <button class="btn" data-act="expInv">${ic('down')} Inventario CSV</button>
       <button class="btn" data-act="backup">${ic('down')} Respaldo (JSON)</button>
@@ -665,16 +733,41 @@ function viewAjustes(){
       <div class="btns" style="margin-top:14px"><button class="btn pri" data-act="saveRf">Guardar reefers</button></div>
       <p class="muted" style="margin-bottom:0">Espacios libres = capacidad referencial − pallets. Cada reefer admite hasta ${ROWS*COLS} posiciones para cuando entra alguno más acomodando.</p></div>
     </div>
-    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.2</p>`;
+    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.3</p>`;
 }
 
 /* ===================== Hoja: pallet (agregar / editar cantidad) ===================== */
-function openSheet(html){ $('#sheet').innerHTML = html; $('#ov').classList.remove('hidden'); ui.sheetOpen = true; }
-function closeSheet(){ $('#ov').classList.add('hidden'); ui.sheetOpen = false; }
+function openSheet(html, lock=true){ $('#sheet').innerHTML = html; $('#ov').classList.remove('hidden'); ui.sheetOpen = true; ui.lock = lock; ui.idSheet = false; }
+function closeSheet(){ $('#ov').classList.add('hidden'); ui.sheetOpen = false; ui.lock = false; ui.idSheet = false; setTimeout(showConf, 0); }
+/* Quién usa el equipo y, si el servidor la pide, la clave de acceso */
+function openId(){
+  const n = ui.idSheet ? $('#idN').value : CFG.usr, needKey = ui.auth || CFG.key;
+  openSheet(`<h3>¿Quién usa este equipo?</h3>
+    <div class="muted">El nombre queda en el historial con cada cambio.</div>
+    <label>Nombre<input id="idN" maxlength="40" autocomplete="off" value="${esc(n)}" placeholder="Ej. Juan Pérez"></label>
+    ${needKey ? `<label>Clave de acceso<input id="idK" type="password" autocomplete="off" value="${esc(CFG.key)}"></label>
+      ${ui.auth ? `<div style="color:var(--red);font-size:13px;margin-top:6px">${CFG.key?'La clave no es correcta.':'El servidor pide la clave para ver y guardar el inventario.'}</div>` : ''}` : ''}
+    <div class="actions"><button class="btn pri wide" data-act="idSave">Guardar</button><button class="btn wide" data-act="closeSheet">Ahora no</button></div>`, false);
+  ui.idSheet = true;
+}
+/* Aviso de cambios que no se pudieron aplicar: queda guardado hasta que alguien lo confirme */
+function showConf(){
+  if(!CONF.length || ui.sheetOpen || DR.active) return;
+  openSheet(`<h3>${CONF.length===1?'Un cambio no se aplicó':CONF.length+' cambios no se aplicaron'}</h3>
+    <div class="muted">Otro equipo modificó antes esas posiciones. Revisa el mapa y repite lo que haga falta.</div>
+    ${CONF.map(l => `<div class="hitem"><span class="tag ${esc(l.acc)}">${esc(l.acc)}</span><div><b>${esc(l.prod||'')}</b>${l.u!==''&&l.u!=null?` · ${fmt(l.u)} u`:''}
+      <div class="muted">${esc(l.r)} ${esc(l.pos)}${l.det?' · '+esc(l.det):''}</div></div></div>`).join('')}
+    <div class="actions"><button class="btn pri wide" data-act="confOk">Entendido</button></div>`, false);
+}
+/* El pallet abierto sigue igual que cuando se abrió la hoja */
+function stale(r, i){
+  if(same(S.reefers[r].slots[i], ui.ref)) return false;
+  closeSheet(); render(); toast('Otro equipo cambió esta posición mientras la editabas. Revisa y repite.'); return true;
+}
 function freeAfter(r, i){ const out=[]; const sl=S.reefers[r].slots; for(let k=i;k<sl.length;k++) if(!sl[k]) out.push(k); return out; }
 
 function openPallet(r, i){
-  const rf = S.reefers[r], x = rf.slots[i], add = !x;
+  const rf = S.reefers[r], x = rf.slots[i], add = !x; ui.ref = clone(x);
   const pid = x ? x.p : (ui.lastP && S.catalog.some(p=>p.id===ui.lastP) ? ui.lastP : (S.catalog[0]||{}).id);
   if(!pid){ toast('Primero crea un producto en Catálogo'); return; }
   const opts = prodOptions(pid);
@@ -761,7 +854,7 @@ function doMove(a, b, isUndo){
 const DR = {timer:null, active:false, src:null, el:null, ghost:null, over:null, x:0, y:0, sx:0, sy:0, m:null, noClick:0, raf:0};
 function slotAt(x, y){ const el = document.elementFromPoint(x, y); return el ? el.closest('#view .slot') : null; }
 function dragStart(el, x, y){
-  DR.active = true; DR.el = el; DR.src = {r:+el.dataset.r, i:+el.dataset.i};
+  DR.active = true; DR.el = el; DR.src = {r:+el.dataset.r, i:+el.dataset.i}; DR.ref = clone(S.reefers[DR.src.r].slots[DR.src.i]);
   el.classList.add('lift'); document.body.classList.add('dragging');
   const g = document.createElement('div'); g.className = 'ghost'; g.innerHTML = el.innerHTML; document.body.appendChild(g); DR.ghost = g;
   if(navigator.vibrate) try{ navigator.vibrate(25); }catch(e){}
@@ -791,7 +884,12 @@ function dragEnd(cancel){
   DR.el && DR.el.classList.remove('lift'); DR.over && DR.over.classList.remove('over');
   document.body.classList.remove('dragging');
   DR.over = null; DR.el = null; DR.noClick = Date.now();
-  if(!cancel && t && t.dataset.r!=null) doMove(src, {r:+t.dataset.r, i:+t.dataset.i});
+  if(ui.stale){ ui.stale = false; render(); }
+  if(!cancel && t && t.dataset.r!=null){
+    if(!same(S.reefers[src.r].slots[src.i], DR.ref)) toast('Otro equipo cambió ese pallet. Revisa y repite.');
+    else doMove(src, {r:+t.dataset.r, i:+t.dataset.i});
+  }
+  showConf();
 }
 // Táctil: mantener presionado ~0,3 s para levantar el pallet; si el dedo se desliza antes, es scroll normal
 const view = $('#view');
@@ -827,7 +925,7 @@ const ACT = {
   undo: () => { const u = ui.undo; if(u) doMove(u.a, u.b, true); hideToast(); },
   closeSheet: () => closeSheet(),
   addSave: el => {
-    const r=+el.dataset.r, i=+el.dataset.i, f=readPalletForm(); if(!f) return;
+    const r=+el.dataset.r, i=+el.dataset.i, f=readPalletForm(); if(!f || stale(r,i)) return;
     const n = Math.max(1, Math.round(+($('#fN').value||1)));
     const targets = freeAfter(r,i).slice(0,n);
     const logs = targets.map(k => { const pal={...f, f:today()}; S.reefers[r].slots[k]=pal; return mkLog('AGREGAR', r, k, pal, 'Ingreso'+(f.nota?' · '+f.nota:'')); });
@@ -835,7 +933,7 @@ const ACT = {
     toast(targets.length<n ? `Solo había ${targets.length} espacios libres; se agregaron ${targets.length}` : `${targets.length} pallet${targets.length>1?'s':''} agregado${targets.length>1?'s':''}`);
   },
   editSave: el => {
-    const r=+el.dataset.r, i=+el.dataset.i, f=readPalletForm(); if(!f) return;
+    const r=+el.dataset.r, i=+el.dataset.i, f=readPalletForm(); if(!f || stale(r,i)) return;
     const old = S.reefers[r].slots[i];
     if(f.u===0){ if(!confirm('Quedó en 0 unidades. ¿Retirar el pallet del reefer?')) return;
       S.reefers[r].slots[i]=null; closeSheet(); commit([mkLog('RETIRAR', r, i, old, 'Quedó en 0')]); return; }
@@ -849,7 +947,7 @@ const ACT = {
     if(d.length){ commit([mkLog('EDITAR', r, i, pal, d.join(' · '))]); toast('Cantidad actualizada'); } else render();
   },
   retire: el => {
-    const r=+el.dataset.r, i=+el.dataset.i, x=S.reefers[r].slots[i];
+    const r=+el.dataset.r, i=+el.dataset.i; if(stale(r,i)) return; const x=S.reefers[r].slots[i];
     if(!confirm(`¿Retirar el pallet de ${prod(x.p).nombre} (${x.u} u) de ${S.reefers[r].nombre}?`)) return;
     S.reefers[r].slots[i]=null; closeSheet(); commit([mkLog('RETIRAR', r, i, x, 'Despacho / retiro')]); toast('Pallet retirado');
   },
@@ -863,6 +961,7 @@ const ACT = {
                sacos:Math.round(+$('#pS').value), uds:Math.round(+$('#pU').value), kg:+$('#pK').value||0, pesoNeto:+$('#pW').value||0};
     if(!d.corto) d.corto = d.nombre.replace(/^Pavo x /i,'').slice(0,7);
     if(!d.nombre || !(d.sacos>0) || !(d.uds>0)){ toast('Completa nombre, sacos y unidades por pallet'); return; }
+    if(id && !S.catalog.some(p=>p.id===id)){ closeSheet(); render(); toast('Otro equipo eliminó este producto'); return; }
     if(id){ Object.assign(prod(id), d); } else S.catalog.push({id:'p'+Date.now().toString(36), ...d});
     closeSheet(); commit([{...mkLog('CATALOGO'), cod:d.cod, prod:d.nombre, det:(id?'Producto editado':'Producto nuevo')+`: ${d.sacos} ${d.emp} = ${d.uds} u por pallet`}]);
   },
@@ -873,13 +972,19 @@ const ACT = {
     const p = prod(id); S.catalog = S.catalog.filter(x=>x.id!==id); closeSheet();
     commit([{...mkLog('CATALOGO'), cod:p.cod, prod:p.nombre, det:'Producto eliminado'}]);
   },
-  saveCfg: () => { const old=CFG.url; CFG.usr=$('#cUsr').value.trim(); CFG.url=$('#cUrl').value.trim(); persist();
-    if(CFG.url && CFG.url!==old){ toast('Conectando…'); pull(true); } else toast('Guardado'); render(); },
-  syncNow: () => { if(PEND.dirty) push(); else pull(true); },
+  who: () => openId(),
+  idSave: () => {
+    const n = $('#idN').value.trim(), k = $('#idK');
+    if(!n){ toast('Escribe tu nombre'); return; }
+    CFG.usr = n; if(k){ CFG.key = k.value.trim(); ui.auth = false; ui.keyAsked = false; }
+    persist(); closeSheet(); render(); if(k) pull(true); else toast('Guardado');
+  },
+  syncTap: () => { if(ui.auth) openId(); else if(PEND.dirty) push(); else pull(true); },
+  confOk: () => { CONF = []; persist(); closeSheet(); },
   saveRf: () => {
     document.querySelectorAll('[data-rn]').forEach(inp => { const v=inp.value.trim(); if(v) S.reefers[+inp.dataset.rn].nombre=v; });
     document.querySelectorAll('[data-rc]').forEach(inp => { const v=Math.round(+inp.value); if(v>0) S.reefers[+inp.dataset.rc].cap=Math.min(v,ROWS*COLS); });
-    commit([]); toast('Reefers guardados');
+    commit([{...mkLog('REEFER'), det:'Nombres o capacidades actualizados'}]); toast('Reefers guardados');
   },
   expInv: () => {
     const rows = [['Reefer','Posicion','Fila (1=fondo)','Lado','Codigo','Producto','Esquina','Sacos/Cajas','Empaque','Unidades','Kg','Nota','Ingreso']];
@@ -892,7 +997,7 @@ const ACT = {
     histRows().forEach(l => rows.push([l.srv ? l.t : new Date(l.t).toLocaleString('es-PE'), l.usr, l.acc, l.r, l.pos, l.cod, l.prod, l.s, l.u, l.det]));
     download(`historial_reefers_${today()}.csv`, toCSV(rows));
   },
-  srvLog: async () => { try{ toast('Cargando…'); const r = await api('GET',{action:'log', n:500}); if(r.ok){ ui.srvLog=r.log; render(); hideToast(); } else toast('Error: '+(r.error||'')); }catch(e){ toast('Sin conexión con el servidor'); } },
+  srvLog: async () => { try{ toast('Cargando…'); const r = await api({action:'log', n:500}); if(r.ok){ ui.srvLog=r.log; render(); hideToast(); } else toast('Error: '+(r.error||'')); }catch(e){ if(!e.auth) toast('Sin conexión con el servidor'); } },
   localLog: () => { ui.srvLog=null; render(); },
   backup: () => download(`respaldo_reefers_${today()}.json`, JSON.stringify(S,null,1), 'application/json'),
   restore: () => $('#fileIn').click(),
@@ -935,52 +1040,63 @@ function download(name, text, type='text/csv'){ const b=new Blob([text],{type:ty
 function setSync(m){ syncMode=m; renderSync(); }
 function renderSync(){
   const els=[$('#sync'),$('#sync2')].filter(Boolean); if(!els.length) return;
+  const w = $('#who'); w.textContent = CFG.usr || 'Tu nombre'; w.classList.toggle('no', !CFG.usr);
   let cls='', txt='Solo este equipo';
   if(CFG.url){ if(syncMode==='busy'){cls='busy';txt='Guardando…';}
+    else if(ui.auth){cls='err';txt='Falta la clave';}
     else if(syncMode==='err'){cls='err';txt=PEND.dirty?'Sin conexión · pendiente':'Sin conexión';}
     else if(PEND.dirty){cls='pend';txt='Pendiente';}
     else {cls='ok';txt='Sincronizado';} }
   els.forEach(el => el.innerHTML = `<span class="dot ${cls}"></span><span>${txt}</span>`);
 }
-async function api(method, payload){
-  if(method==='GET'){
+async function api(payload){
+  let r;
+  if(payload.action==='save' || CFG.key)        // con clave todo va por POST, para que no quede en la dirección
+    r = await fetch(CFG.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(CFG.key ? {...payload, clave:CFG.key} : payload)});
+  else {
     const qs = Object.entries(payload).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
-    const r = await fetch(CFG.url + (CFG.url.includes('?')?'&':'?') + qs + '&_=' + Date.now());
-    return r.json();
+    r = await fetch(CFG.url + (CFG.url.includes('?')?'&':'?') + qs + '&_=' + Date.now());
   }
-  const r = await fetch(CFG.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(payload)});
-  return r.json();
+  const j = await r.json();
+  if(j.auth){
+    ui.auth = true;
+    if(!ui.keyAsked && (!ui.sheetOpen || ui.idSheet) && !DR.active){ ui.keyAsked = true; openId(); }
+    throw {auth:true};
+  }
+  ui.auth = false;
+  return j;
 }
-async function push(){
+function repaint(){ if(DR.active) ui.stale = true; else render(); showConf(); }
+async function push(tries=0){
   if(!CFG.url || syncing || !PEND.dirty) return;
   syncing=true; setSync('busy');
-  const c=chg, n=PEND.logs.length;
+  const n=PEND.ops.length, ln=PEND.logs.length; let again=false;
   try{
-    const res = await api('POST', {action:'save', baseV:S.v||0, state:S, logs:PEND.logs.slice(0,n)});
+    const res = await api({action:'save', baseV:S.v||0, state:S, logs:[...PEND.logs, ...PEND.ops.flatMap(o=>o.logs)]});
     if(res.ok){
-      S.v = res.v; PEND.logs = PEND.logs.slice(n); if(chg===c) PEND.dirty=false;
-      persist(); setSync('ok');
-    } else if(res.conflict && res.state){
-      S = migrate(res.state); S.v = res.v; PEND = {dirty:false, logs:[]}; ui.undo=null; markMig(); persist(); if(!DR.active) render();
-      toast('Otro equipo cambió el mapa. Se cargó lo último: repite tu cambio si no aparece.');
-      setSync('ok');
+      S.v = res.v; PEND.ops = PEND.ops.slice(n); PEND.logs = PEND.logs.slice(ln);
+      PEND.dirty = PEND.ops.length>0; again = PEND.dirty; persist(); setSync('ok');
+    } else if(res.conflict){
+      if(res.state) rebase(res.state, res.v); else { S.v = res.v||0; persist(); }
+      repaint(); setSync('ok'); again = PEND.dirty && tries<5;
     } else { setSync('err'); toast('Error del servidor: '+(res.error||'')); }
   }catch(e){ setSync('err'); }
-  syncing=false;
-  if(PEND.dirty && syncMode!=='err') push();
+  syncing=false; renderSync();
+  if(again) return push(tries+1);
 }
 async function pull(force){
   if(!CFG.url || syncing) return;
   if(PEND.dirty){ return push(); }
-  if(!force && (ui.sheetOpen || DR.active || DR.timer)) return;
+  if(!force && (ui.lock || DR.active || DR.timer)) return;
   syncing=true; if(force) setSync('busy');
   try{
-    const res = await api('GET', {action:'get'});
+    const res = await api({action:'get'});
+    if(PEND.dirty){ syncing=false; return push(); }      // hubo un cambio mientras se descargaba: no pisarlo
     if(res.ok){
       if(!res.state){ PEND.dirty=true; syncing=false; persist(); return push(); }   // servidor vacío: subir este mapa
-      if(res.v !== (S.v||0)){ S=migrate(res.state); S.v=res.v; persist(); if(!ui.sheetOpen && !DR.active) render(); }
+      if(res.v !== (S.v||0) && !ui.lock && !DR.active){ rebase(res.state, res.v); repaint(); }
       setSync('ok');
-      if(MIG){ markMig(); syncing=false; return push(); }   // subir el catálogo actualizado
+      if(PEND.dirty){ syncing=false; return push(); }   // subir el catálogo actualizado
     } else setSync('err');
   }catch(e){ setSync('err'); }
   syncing=false;
@@ -990,6 +1106,7 @@ document.addEventListener('visibilitychange', () => { if(!document.hidden) pull(
 
 /* ===================== Inicio ===================== */
 render();
+if(!CFG.usr) openId(); else showConf();
 if(CFG.url) pull(true);
 </script>
 </body>
