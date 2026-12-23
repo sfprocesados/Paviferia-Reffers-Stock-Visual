@@ -40,6 +40,8 @@ svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;str
 .top .grow{flex:1}
 .top .sync{color:#dbe5f1}
 .who{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;border-radius:9px;padding:6px 10px;font-size:12.5px;font-weight:600;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+.ro .slot.full{cursor:pointer}
+.ronote{font-size:12.5px;color:var(--mut);margin:0 0 10px}
 .who.no{background:var(--warn);border-color:var(--warn)}
 @media (max-width:480px){.mbrand small,.mbrand .logo{display:none}.who{max-width:92px}}
 /* Menú desplegable (solo PC) */
@@ -404,14 +406,14 @@ function migrate(st){
 }
 function migLog(){ return {...mkLog('CATALOGO'), det:'v2.2: códigos de la tabla de pavo agregados; catálogo ordenado por peso'}; }
 /* Tras cargar un mapa en formato anterior: se marca para subirlo ya actualizado */
-function markMig(){ if(!MIG) return; MIG = false; const l = migLog(); LOG.unshift(l); addOp({logs:[l], slots:[], cat:[], rf:[]}); SNAP = JSON.stringify(S); persist(); }
+function markMig(){ if(!MIG) return; MIG = false; if(!CFG.admin){ SNAP = JSON.stringify(S); return; } const l = migLog(); LOG.unshift(l); addOp({logs:[l], slots:[], cat:[], rf:[]}); SNAP = JSON.stringify(S); persist(); }
 
 /* ===================== Estado ===================== */
 const $ = s => document.querySelector(s);
 const jget = (k,d) => { try{ const v=JSON.parse(localStorage.getItem(k)); return v ?? d; }catch(e){ return d; } };
 let S = migrate(jget(K.st, null)) || initialState();
 let LOG = jget(K.log, []);
-let CFG = Object.assign({usr:'', url:'', zoom:'', key:''}, jget(K.cfg, {}));
+let CFG = Object.assign({usr:'', url:'', zoom:'', key:'', adm:'', admin:false}, jget(K.cfg, {}));
 CFG.url = APPS_SCRIPT_URL.trim();
 if(USUARIO.trim()) CFG.usr = USUARIO.trim();
 if(!CFG.zoom) CFG.zoom = innerWidth < 600 ? 'm' : (innerWidth >= 1500 ? 'l' : 'm');
@@ -515,7 +517,11 @@ function rebase(server, v){
   }
   SNAP = JSON.stringify(S); markMig(); persist();
 }
+/* Solo los administradores modifican. Quién lo es lo decide el servidor (lista ADMINS del Apps Script) */
+const SOLO_VER = 'Solo los administradores pueden hacer cambios';
+const EDIT = new Set(['undo','addSave','editSave','retire','editProd','pColor','pTipo','saveProd','delProd','saveRf','restore','reset']);
 function commit(logs){
+  if(!CFG.admin){ S = JSON.parse(SNAP); render(); toast(SOLO_VER); return; }
   logs = logs || [];
   S.upd = new Date().toISOString();
   S.done = JSON.parse(SNAP).done || [];
@@ -568,6 +574,7 @@ function renderNav(){
 }
 function render(){
   document.body.classList.remove('z-s','z-m','z-l','z-a','fit-xs','fit-nolb','fit-tile'); document.body.style.cssText=''; document.body.classList.add('z-'+(CFG.zoom||'m'));
+  document.body.classList.toggle('ro', !CFG.admin);
   renderNav();
   const T = totals();
   renderSync();
@@ -661,6 +668,7 @@ function viewMapa(T){
       <div class="end">▲<span class="tx"> Fondo</span></div><div class="grid">${cells}</div><div class="end"><span class="tx">Puerta </span>▼</div></div>`;
   }).join('');
   return `<div class="toolbar"><div class="legend">${chips}</div>${tools}</div>
+    ${CFG.admin ? '' : '<p class="ronote">Modo consulta: toca un pallet para ver su detalle. Solo los administradores hacen cambios.</p>'}
     <div class="reefers">${cards}</div>`;
 }
 
@@ -738,9 +746,9 @@ function viewCatalogo(T){
   const list = sortedCatalog().map(p => { const k = classOf(p);
     return `<div class="prow${k.r?' rg':''}">${palSvg(p,44)}<div class="grow"><b>${esc(p.nombre)}${k.r?`<span class="rgtag">cuenta como ${k.c} kg</span>`:''}</b>
       <span class="muted">${[p.cod, p.esquina&&('esquina '+p.esquina)].filter(Boolean).map(esc).join(' · ')}${p.desc?'<br>'+esc(p.desc):''}<br>${p.sacos} ${empOf(p)} × ${fmt(upr(p))} u = ${fmt(p.uds)} u por pallet${p.kg?' · '+fmt(p.kg)+' kg/u':''}${p.pesoNeto?' · peso neto prom. '+fmt(p.pesoNeto)+' kg':''}${T.byP[p.id]?' · <b>'+T.byP[p.id].pal+' pallets</b>':''}</span></div>
-      <button class="btn sm" data-act="editProd" data-id="${esc(p.id)}">Editar</button></div>`; }).join('');
+      ${CFG.admin ? `<button class="btn sm" data-act="editProd" data-id="${esc(p.id)}">Editar</button>` : ''}</div>`; }).join('');
   return `<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px"><h3 style="margin:0">Productos y presentaciones</h3>
-    <button class="btn pri sm" data-act="editProd" data-id="">+ Nuevo producto</button></div>
+    ${CFG.admin ? '<button class="btn pri sm" data-act="editProd" data-id="">+ Nuevo producto</button>' : ''}</div>
     <div class="plist">${list}</div>
     <p class="muted" style="margin-bottom:0">Cambiar la presentación de un producto no modifica los pallets ya cargados.</p></div>`;
 }
@@ -750,18 +758,18 @@ function viewAjustes(){
       <label>Capacidad referencial<input data-rc="${ri}" type="number" min="1" max="${ROWS*COLS}" value="${rf.cap}"></label></div>`).join('');
   return `<div class="agrid"><div>
     <div class="card" style="margin-bottom:16px"><h3>Este equipo</h3>
-      <p class="muted" style="margin:0 0 10px">Los cambios se registran a nombre de: <b>${esc(CFG.usr||'(sin nombre)')}</b></p>
+      <p class="muted" style="margin:0 0 10px">Usuario de este equipo: <b>${esc(CFG.usr||'(sin nombre)')}</b> · ${CFG.admin?'administrador':'solo consulta'}</p>
       <button class="btn" data-act="who">Cambiar nombre${CFG.key?' o clave':''}</button></div>
-    <div class="card"><h3>Respaldo</h3><div class="btns">
+    <div class="card"><h3>${CFG.admin?'Respaldo':'Descargas'}</h3><div class="btns">
       ${xBtn('inventario','Inventario (Excel)','btn')}
       <button class="btn" data-act="backup">${ic('down')} Respaldo (JSON)</button>
-      <button class="btn" data-act="restore">Restaurar respaldo</button>
-      <button class="btn red" data-act="reset">Volver al mapa de la pizarra</button></div></div></div>
-    <div class="card"><h3>Reefers</h3>${rfs}
+      ${CFG.admin ? `<button class="btn" data-act="restore">Restaurar respaldo</button>
+      <button class="btn red" data-act="reset">Volver al mapa de la pizarra</button>` : ''}</div></div></div>
+    ${!CFG.admin ? '' : `<div class="card"><h3>Reefers</h3>${rfs}
       <div class="btns" style="margin-top:14px"><button class="btn pri" data-act="saveRf">Guardar reefers</button></div>
-      <p class="muted" style="margin-bottom:0">Espacios libres = capacidad referencial − pallets. Cada reefer admite hasta ${ROWS*COLS} posiciones para cuando entra alguno más acomodando.</p></div>
+      <p class="muted" style="margin-bottom:0">Espacios libres = capacidad referencial − pallets. Cada reefer admite hasta ${ROWS*COLS} posiciones para cuando entra alguno más acomodando.</p></div>`}
     </div>
-    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.5</p>`;
+    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.6</p>`;
 }
 
 /* ===================== Hoja: pallet (agregar / editar cantidad) ===================== */
@@ -769,12 +777,14 @@ function openSheet(html, lock=true){ $('#sheet').innerHTML = html; $('#ov').clas
 function closeSheet(){ $('#ov').classList.add('hidden'); ui.sheetOpen = false; ui.lock = false; ui.idSheet = false; setTimeout(showConf, 0); }
 /* Quién usa el equipo y, si el servidor la pide, la clave de acceso */
 function openId(){
-  const n = ui.idSheet ? $('#idN').value : CFG.usr, needKey = ui.auth || CFG.key;
+  const n = ui.idSheet ? $('#idN').value : CFG.usr, needKey = ui.auth || CFG.key, needAdm = ui.needAdm || CFG.adm;
   openSheet(`<h3>¿Quién usa este equipo?</h3>
-    <div class="muted">El nombre queda en el historial con cada cambio.</div>
+    <div class="muted">Escribe tu nombre y apellido. Solo los administradores hacen cambios; los demás consultan y descargan.</div>
     <label>Nombre<input id="idN" maxlength="40" autocomplete="off" value="${esc(n)}" placeholder="Ej. Juan Pérez"></label>
     ${needKey ? `<label>Clave de acceso<input id="idK" type="password" autocomplete="off" value="${esc(CFG.key)}"></label>
       ${ui.auth ? `<div style="color:var(--red);font-size:13px;margin-top:6px">${CFG.key?'La clave no es correcta.':'El servidor pide la clave para ver y guardar el inventario.'}</div>` : ''}` : ''}
+    ${needAdm ? `<label>Clave de administrador<input id="idA" type="password" autocomplete="off" value="${esc(CFG.adm)}"></label>
+      ${ui.needAdm ? `<div style="color:var(--red);font-size:13px;margin-top:6px">${CFG.adm?'La clave de administrador no es correcta.':'Este usuario es administrador: escribe su clave para poder hacer cambios.'}</div>` : ''}` : ''}
     <div class="actions"><button class="btn pri wide" data-act="idSave">Guardar</button><button class="btn wide" data-act="closeSheet">Ahora no</button></div>`, false);
   ui.idSheet = true;
 }
@@ -782,7 +792,7 @@ function openId(){
 function showConf(){
   if(!CONF.length || ui.sheetOpen || DR.active) return;
   openSheet(`<h3>${CONF.length===1?'Un cambio no se aplicó':CONF.length+' cambios no se aplicaron'}</h3>
-    <div class="muted">Otro equipo modificó antes esas posiciones. Revisa el mapa y repite lo que haga falta.</div>
+    <div class="muted">${CONF.some(l=>l.perm) ? 'Este usuario es solo de consulta. Si el cambio corresponde, pídeselo a un administrador.' : 'Otro equipo modificó antes esas posiciones. Revisa el mapa y repite lo que haga falta.'}</div>
     ${CONF.map(l => `<div class="hitem"><span class="tag ${esc(l.acc)}">${esc(l.acc)}</span><div><b>${esc(l.prod||'')}</b>${l.u!==''&&l.u!=null?` · ${fmt(l.u)} u`:''}
       <div class="muted">${esc(l.r)} ${esc(l.pos)}${l.det?' · '+esc(l.det):''}</div></div></div>`).join('')}
     <div class="actions"><button class="btn pri wide" data-act="confOk">Entendido</button></div>`, false);
@@ -794,6 +804,16 @@ function stale(r, i){
 }
 function freeAfter(r, i){ const out=[]; const sl=S.reefers[r].slots; for(let k=i;k<sl.length;k++) if(!sl[k]) out.push(k); return out; }
 
+/* Consulta de un pallet, sin edición */
+function verPallet(r, i){
+  const rf = S.reefers[r], x = rf.slots[i]; if(!x){ toast(`${rf.nombre} ${posShort(i)}: espacio libre`); return; }
+  const p = prod(x.p), e = empOf(p);
+  openSheet(`<h3>${esc(p.nombre)}</h3><div class="muted">${esc(rf.nombre)} · ${posLong(i)}</div>
+    <div class="big"><div class="pic">${palSvg(p,58)}</div><div style="font-size:14px"><b>${fmt(x.s)} ${e} · ${fmt(x.u)} u</b>${p.kg?` · ${fmt(x.u*p.kg)} kg`:''}
+      ${p.cod?'<br>Código '+esc(p.cod):''}${p.esquina&&p.tipo==='saco'?' · esquina '+esc(p.esquina):''}<br>Completo: ${fmt(p.sacos)} ${e} = ${fmt(p.uds)} u
+      ${x.nota?'<br>Nota: '+esc(x.nota):''}<br>Ingreso: ${esc(x.f||'—')}</div></div>
+    <div class="actions"><button class="btn wide" data-act="closeSheet">Cerrar</button></div>`, false);
+}
 function openPallet(r, i){
   const rf = S.reefers[r], x = rf.slots[i], add = !x; ui.ref = clone(x);
   const pid = x ? x.p : (ui.lastP && S.catalog.some(p=>p.id===ui.lastP) ? ui.lastP : (S.catalog[0]||{}).id);
@@ -867,6 +887,7 @@ function refreshPPic(){
 
 /* ===================== Mover (arrastrar) ===================== */
 function doMove(a, b, isUndo){
+  if(!CFG.admin){ toast(SOLO_VER); return; }
   if(a.r===b.r && a.i===b.i) return;
   const src = S.reefers[a.r].slots[a.i], dst = S.reefers[b.r].slots[b.i];
   if(!src) return;
@@ -922,7 +943,7 @@ function dragEnd(cancel){
 // Táctil: mantener presionado ~0,3 s para levantar el pallet; si el dedo se desliza antes, es scroll normal
 const view = $('#view');
 view.addEventListener('touchstart', e => {
-  const s = e.target.closest('.slot.full'); if(!s || e.touches.length>1) return;
+  const s = e.target.closest('.slot.full'); if(!s || !CFG.admin || e.touches.length>1) return;
   const t = e.touches[0]; DR.sx = DR.x = t.clientX; DR.sy = DR.y = t.clientY;
   clearTimeout(DR.timer); DR.timer = setTimeout(() => { DR.timer = null; dragStart(s, DR.x, DR.y); }, 300);
 }, {passive:true});
@@ -936,7 +957,7 @@ document.addEventListener('touchend', e => { clearTimeout(DR.timer); DR.timer = 
 document.addEventListener('touchcancel', () => { clearTimeout(DR.timer); DR.timer = null; dragEnd(true); });
 view.addEventListener('contextmenu', e => { if(e.target.closest('.slot')) e.preventDefault(); });
 // Mouse: arrastrar directamente
-view.addEventListener('mousedown', e => { if(e.button!==0) return; const s = e.target.closest('.slot.full'); if(s){ DR.m = {s, x:e.clientX, y:e.clientY}; e.preventDefault(); } });
+view.addEventListener('mousedown', e => { if(e.button!==0 || !CFG.admin) return; const s = e.target.closest('.slot.full'); if(s){ DR.m = {s, x:e.clientX, y:e.clientY}; e.preventDefault(); } });
 document.addEventListener('mousemove', e => {
   if(DR.m && !DR.active && Math.hypot(e.clientX-DR.m.x, e.clientY-DR.m.y) > 6) dragStart(DR.m.s, e.clientX, e.clientY);
   if(DR.active) dragMove(e.clientX, e.clientY);
@@ -949,7 +970,7 @@ const ACT = {
   zoom: el => { CFG.zoom = el.dataset.z; persist(); render(); },
   fs: () => { try{ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }catch(e){} },
   hl: el => { ui.hl = ui.hl===el.dataset.id ? null : el.dataset.id; render(); },
-  slot: el => { if(Date.now() - DR.noClick < 450) return; openPallet(+el.dataset.r, +el.dataset.i); },
+  slot: el => { if(Date.now() - DR.noClick < 450) return; if(!CFG.admin){ verPallet(+el.dataset.r, +el.dataset.i); return; } openPallet(+el.dataset.r, +el.dataset.i); },
   undo: () => { const u = ui.undo; if(u) doMove(u.a, u.b, true); hideToast(); },
   closeSheet: () => closeSheet(),
   addSave: el => {
@@ -1001,11 +1022,17 @@ const ACT = {
     commit([{...mkLog('CATALOGO'), cod:p.cod, prod:p.nombre, det:'Producto eliminado'}]);
   },
   who: () => openId(),
-  idSave: () => {
-    const n = $('#idN').value.trim(), k = $('#idK');
+  idSave: async () => {
+    const n = $('#idN').value.trim().replace(/\s+/g,' '), k = $('#idK'), a = $('#idA'), otro = n!==CFG.usr;
     if(!n){ toast('Escribe tu nombre'); return; }
+    if(otro && CFG.admin && PEND.dirty){ toast('Hay cambios sin guardar de '+CFG.usr+'. Espera a que diga Sincronizado para cambiar de usuario.'); return; }
+    if(otro) CFG.admin = false;
+    CFG.adm = a && (!otro || a.value!==CFG.adm) ? a.value.trim() : (otro ? '' : CFG.adm);
     CFG.usr = n; if(k){ CFG.key = k.value.trim(); ui.auth = false; ui.keyAsked = false; }
-    persist(); closeSheet(); render(); if(k) pull(true); else toast('Guardado');
+    ui.needAdm = false; ui.admAsked = false;
+    persist(); closeSheet(); render();
+    if(await checkAdmin()) toast(CFG.admin ? 'Listo: puedes hacer cambios' : (ui.needAdm ? 'Falta la clave de administrador' : 'Listo: modo consulta'));
+    pull(true);
   },
   syncTap: () => { if(ui.auth) openId(); else if(PEND.dirty) push(); else pull(true); },
   confOk: () => { CONF = []; persist(); closeSheet(); },
@@ -1038,7 +1065,7 @@ document.addEventListener('click', e => {
   if(t && t.closest('#mlist,#bnav')){ ui.tab=t.dataset.tab; ui.menu=false; render(); window.scrollTo(0,0); return; }
   if(ui.menu && !e.target.closest('#menu')){ ui.menu=false; $('#menu').classList.remove('open'); }
   const a = e.target.closest('[data-act]');
-  if(a && ACT[a.dataset.act]){ e.preventDefault(); ACT[a.dataset.act](a); return; }
+  if(a && ACT[a.dataset.act]){ e.preventDefault(); if(EDIT.has(a.dataset.act) && !CFG.admin){ toast(SOLO_VER); return; } ACT[a.dataset.act](a); return; }
   if(e.target.id==='ov') closeSheet();
 });
 document.addEventListener('input', e => { if(e.target.id==='hq'){ ui.hq=e.target.value; $('#hlist').innerHTML=histList(); } });
@@ -1161,7 +1188,8 @@ function renderSync(){
 }
 async function api(payload){
   let r;
-  if(payload.action==='save' || CFG.key)        // con clave todo va por POST, para que no quede en la dirección
+  if(payload.action==='save' || payload.action==='admin') payload = {...payload, usr:CFG.usr, claveAdmin:CFG.adm};
+  if(payload.action==='save' || payload.action==='admin' || CFG.key)        // con clave todo va por POST, para que no quede en la dirección
     r = await fetch(CFG.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(CFG.key ? {...payload, clave:CFG.key} : payload)});
   else {
     const qs = Object.entries(payload).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
@@ -1176,9 +1204,30 @@ async function api(payload){
   ui.auth = false;
   return j;
 }
+/* Pregunta al servidor si este usuario es administrador. Sin conexión se mantiene lo último confirmado */
+async function checkAdmin(){
+  if(!CFG.url || !CFG.usr) return false;
+  const u = CFG.usr, k = CFG.adm;
+  try{
+    const r = await api({action:'admin'});
+    if(!r.ok || u!==CFG.usr || k!==CFG.adm) return false;
+    setAdmin(!!r.admin, !!r.clave); return true;
+  }catch(e){ return false; }
+}
+function setAdmin(ok, needKey){
+  const was = CFG.admin; CFG.admin = ok; ui.needAdm = !ok && needKey; persist();
+  if(was!==ok) repaint();
+  if(ui.needAdm && !ui.admAsked && !ui.sheetOpen && !DR.active){ ui.admAsked = true; openId(); }
+}
+/* El servidor no aceptó los cambios porque el usuario es solo de consulta: se vuelve al mapa del servidor y se avisa */
+function descartar(server, v){
+  CONF.push(...[...PEND.logs, ...PEND.ops.flatMap(o=>o.logs)].map(l => ({...l, perm:1})));
+  PEND = {dirty:false, logs:[], ops:[]}; S = migrate(server) || S; S.v = v; MIG = false; ui.undo = null;
+  SNAP = JSON.stringify(S); persist();
+}
 function repaint(){ if(DR.active) ui.stale = true; else render(); showConf(); }
 async function push(tries=0){
-  if(!CFG.url || syncing || !PEND.dirty) return;
+  if(!CFG.url || syncing || !PEND.dirty || !CFG.usr) return;
   syncing=true; setSync('busy');
   const n=PEND.ops.length, ln=PEND.logs.length; let again=false;
   try{
@@ -1189,6 +1238,9 @@ async function push(tries=0){
     } else if(res.conflict){
       if(res.state) rebase(res.state, res.v); else { S.v = res.v||0; persist(); }
       repaint(); setSync('ok'); again = PEND.dirty && tries<5;
+    } else if(res.noAdmin){
+      if(!res.clave) descartar(res.state, res.v);
+      setAdmin(false, !!res.clave); repaint(); setSync('ok');
     } else { setSync('err'); toast('Error del servidor: '+(res.error||'')); }
   }catch(e){ setSync('err'); }
   syncing=false; renderSync();
@@ -1203,6 +1255,7 @@ async function pull(force){
     const res = await api({action:'get'});
     if(PEND.dirty){ syncing=false; return push(); }      // hubo un cambio mientras se descargaba: no pisarlo
     if(res.ok){
+      if(!res.state && !CFG.admin){ setSync('ok'); syncing=false; return; }
       if(!res.state){ PEND.dirty=true; syncing=false; persist(); return push(); }   // servidor vacío: subir este mapa
       if(res.v !== (S.v||0) && !ui.lock && !DR.active){ rebase(res.state, res.v); repaint(); }
       setSync('ok');
@@ -1211,13 +1264,13 @@ async function pull(force){
   }catch(e){ setSync('err'); }
   syncing=false;
 }
-setInterval(() => { if(PEND.dirty) push(); else pull(false); }, 20000);
+setInterval(() => { if(!CFG.admin && !ui.needAdm) checkAdmin(); if(PEND.dirty) push(); else pull(false); }, 20000);
 document.addEventListener('visibilitychange', () => { if(!document.hidden) pull(false); });
 
 /* ===================== Inicio ===================== */
 render();
 if(!CFG.usr) openId(); else showConf();
-if(CFG.url) pull(true);
+checkAdmin().then(() => pull(true));
 </script>
 </body>
 </html>
