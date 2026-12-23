@@ -134,6 +134,8 @@ main{padding:18px 24px 40px;max-width:1800px;margin:0 auto}
 .slot svg{display:block;pointer-events:none;width:var(--pw);height:auto}
 .slot .lb{font-size:var(--lb);font-weight:700;line-height:1;color:var(--ink2);white-space:nowrap;pointer-events:none}
 .slot .lb.pt{color:#fff;background:var(--warn);border-radius:4px;padding:1px 3px}
+.slot .lb.mxl,.slot .lb.dfl{color:#fff;background:#6d4fc4;border-radius:4px;padding:1px 4px}
+.slot .lb.dfl{background:var(--red)}
 .slot .nt{position:absolute;top:3px;left:4px;width:6px;height:6px;border-radius:50%;background:var(--blue)}
 .slot.dim{opacity:.14}
 .slot.lift{opacity:.28}
@@ -250,6 +252,33 @@ body.fit-xs .end .tx{display:none}
 body.fit-tile .slot.full svg,body.fit-tile .slot .lb{display:none}
 body.fit-tile .slot.full{background:var(--pc);border-color:rgba(20,32,51,.18)}
 body.fit-tile .slot.full.part{background:linear-gradient(to top,var(--pc) 55%,#fff 55%)}
+body.fit-tile .slot.full.mix{background:repeating-linear-gradient(45deg,#6d4fc4 0 4px,#c9b8f5 4px 8px)}
+body.fit-tile .slot.full.def{background:repeating-linear-gradient(45deg,#d62839 0 4px,#fff 4px 8px)}
+/* Ingreso rápido de mixtos */
+.tseg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:#eef1f5;border-radius:12px;padding:4px;margin:12px 0 0}
+.tseg button{border:0;background:none;border-radius:9px;padding:9px 4px;font-size:13.5px;font-weight:600;color:var(--mut)}
+.tseg button.on{background:#fff;color:var(--navy);box-shadow:var(--sh1)}
+.mxbar{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.mxbar .tseg{margin:0;flex:1 1 200px}
+.mxbar input{flex:1 1 130px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:16px}
+.mots{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.mots button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font-size:13px;font-weight:600;color:var(--ink2)}
+.mots button.on{background:var(--red);border-color:var(--red);color:#fff}
+.mxt{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-top:10px;max-height:236px;overflow:auto;padding:2px}
+.mxt button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 4px 6px;touch-action:manipulation}
+.mxt button:active{background:#e8f0fd}
+.mxt button.rg{background:#eef1f5}
+.mxt button.on{border-color:var(--navy);box-shadow:0 0 0 1px var(--navy) inset}
+.mxt b{font-size:13px;line-height:1.15}.mxt small{font-size:10px;color:var(--mut)}
+.mxt em{position:absolute;top:3px;right:3px;font-style:normal;font-size:11px;font-weight:700;background:var(--navy);color:#fff;border-radius:8px;padding:0 6px}
+.mxr{display:grid;grid-template-columns:minmax(0,1fr) auto auto 34px;gap:6px;align-items:end;padding:8px 0;border-bottom:1px solid var(--line2)}
+.mxr .nm3{align-self:center;font-size:13.5px;font-weight:600;line-height:1.2}
+.mxr .nm3 select{display:block;margin-top:3px;font-size:12.5px;border:1px solid var(--line);border-radius:7px;padding:3px 4px;background:#fff;max-width:100%}
+.mxr label{margin:0;font-size:10.5px;text-align:center}
+.mxr label input{width:62px;margin-top:2px;padding:7px 4px;text-align:center;font-weight:700}
+.mxr .x{border:0;background:none;color:var(--red);font-size:20px;height:38px}
+.mxtot{display:flex;justify-content:space-between;font-weight:700;padding:10px 0 0}
+.itl{margin:10px 0 0;padding:0;list-style:none;font-size:14px}.itl li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line2)}
 body.fit-xs .slot .nt{width:4px;height:4px;top:1px;left:1px}
 @media (max-width:699px){ .seg button{padding:5px 8px;font-size:12.5px} }
 </style>
@@ -437,8 +466,20 @@ function persist(){
 function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const fmt = n => Number(n||0).toLocaleString('es-PE',{maximumFractionDigits:1});
 const today = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
-const prod = id => S.catalog.find(p=>p.id===id) || {id, cod:'', nombre:'(producto eliminado)', desc:'', esquina:'', color:'#999', tipo:'saco', corto:'?', emp:'sacos', sacos:1, uds:1, kg:0};
-const empOf = p => p.tipo==='caja' ? 'cajas' : 'sacos';
+/* Pallets con varios productos: el espacio guarda items [{p, s: empaques completos, su: unidades sueltas, u: unidades en total, mot: motivo}] */
+const ESP = {
+  _MIX:{id:'_MIX', cod:'', nombre:'Pallet mixto', desc:'', esquina:'', color:'#6d4fc4', tipo:'mixto', corto:'Mixto', emp:'', sacos:0, uds:0, kg:0},
+  _DEF:{id:'_DEF', cod:'', nombre:'Productos defectuosos', desc:'', esquina:'', color:'#d62839', tipo:'defecto', corto:'Defect.', emp:'', sacos:0, uds:0, kg:0}
+};
+const MOTIVOS = ['Bolsa rota','Saco/caja roto','Golpeado','Descongelado','Sin etiqueta','Otro'];
+const esMix = x => !!(x && ESP[x.p]);
+const itemsOf = x => esMix(x) ? (x.items||[]) : [{p:x.p, s:+x.s||0, su:0, u:+x.u||0}];
+const usa = (x, id) => !!x && (x.p===id || (esMix(x) && itemsOf(x).some(it => it.p===id)));
+const cant = it => { const e = EMP[prod(it.p).tipo] || EMP.saco; return [it.s ? `${fmt(it.s)} ${it.s===1?e[1]:e[0]}` : '', it.su ? `${fmt(it.su)} u` : ''].filter(Boolean).join(' + ') || '0'; };
+const descItems = x => itemsOf(x).map(it => `${prod(it.p).nombre}: ${cant(it)}${it.mot?' ('+it.mot+')':''}`).join(' · ');
+const EMP = {saco:['sacos','saco','Sacos'], caja:['cajas','caja','Cajas'], tina:['tinas','tina','Tinas']};
+const prod = id => ESP[id] || S.catalog.find(p=>p.id===id) || {id, cod:'', nombre:'(producto eliminado)', desc:'', esquina:'', color:'#999', tipo:'saco', corto:'?', emp:'sacos', sacos:1, uds:1, kg:0};
+const empOf = p => ESP[p.id] ? '' : (EMP[p.tipo]||EMP.saco)[0];
 const posShort = i => 'F'+(Math.floor(i/COLS)+1)+'-'+(i%COLS ? 'Der' : 'Izq');
 const posLong = i => 'Fila '+(Math.floor(i/COLS)+1)+' desde el fondo · '+(i%COLS ? 'derecha' : 'izquierda');
 const upr = p => p.sacos ? p.uds/p.sacos : 0;
@@ -446,6 +487,17 @@ const upr = p => p.sacos ? p.uds/p.sacos : 0;
 /* Dibujo del pallet: sacos blancos con la esquina del color de la presentación (o cajas con franja) sobre parihuela */
 function palSvg(p, w=42){
   const c = esc(p.color || '#999'), h = Math.round(w*34/44), plain = /^#?f{3}(f{3})?$/i.test(p.color||'');   // saco blanco = sin esquina de color
+  const base = `<rect x="1" y="30.4" width="42" height="2.2" rx=".6" fill="#b7814a"/><rect x="3" y="32.4" width="6" height="1.6" fill="#8a5a2b"/><rect x="19" y="32.4" width="6" height="1.6" fill="#8a5a2b"/><rect x="35" y="32.4" width="6" height="1.6" fill="#8a5a2b"/>`;
+  if(p.tipo==='tina')      // tina azul con una etiqueta del color del producto
+    return `<svg width="${w}" height="${h}" viewBox="0 0 44 34"><path d="M4.5 7H39.5L37 29.2Q36.8 30.4 35.6 30.4H8.4Q7.2 30.4 7 29.2Z" fill="#2f7fd6" stroke="#1b5599" stroke-width=".9"/><path d="M13 11V27M31 11V27" stroke="#1b5599" stroke-width=".9" opacity=".55"/><rect x="2" y="3.6" width="40" height="4.4" rx="1.6" fill="#4b97e8" stroke="#1b5599" stroke-width=".9"/><rect x="16.5" y="13.5" width="11" height="8" rx="1.2" fill="${c}" stroke="#fff" stroke-width="1.1"/>${base}</svg>`;
+  if(p.tipo==='mixto' || p.tipo==='defecto'){
+    const cs = p.cols && p.cols.length ? p.cols : (p.tipo==='mixto' ? ['#35b3e8','#f2d500','#12a150','#f6871f','#7b3fc4','#d7141a'] : ['#c3cad3']);
+    let m = '';
+    for(let k=0;k<6;k++){ const x = 2+(k%2)*20.5, y = 2+Math.floor(k/2)*9.6, q = cs[k%cs.length], pl = /^#?f{3}(f{3})?$/i.test(q);
+      m += `<rect x="${x}" y="${y}" width="19.5" height="8.6" rx="2.2" fill="${pl?'#fff':esc(q)}" stroke="${pl?'#aeb6bf':'#fff'}" stroke-width=".8"${p.tipo==='defecto'?' opacity=".5"':''}/>`; }
+    if(p.tipo==='defecto') m += '<path d="M22 4.5L34.5 26.5H9.5Z" fill="#d62839" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M22 12v7M22 22.4v.4" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>';
+    return `<svg width="${w}" height="${h}" viewBox="0 0 44 34">${m}${base}</svg>`;
+  }
   let b = '';
   for(let row=0;row<3;row++) for(let col=0;col<2;col++){
     const x = 2+col*20.5, y = 2+row*9.6, bw = 19.5, bh = 8.6;
@@ -455,8 +507,9 @@ function palSvg(p, w=42){
       b += `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="2.6" fill="#fff" stroke="#aeb6bf" stroke-width=".8"/>`
          + (plain ? '' : `<path d="M${x+bw-8} ${y+.4}H${x+bw-2}Q${x+bw-.4} ${y+.4} ${x+bw-.4} ${y+2}V${y+6.6}Z" fill="${c}"/>`);
   }
-  return `<svg width="${w}" height="${h}" viewBox="0 0 44 34">${b}<rect x="1" y="30.4" width="42" height="2.2" rx=".6" fill="#b7814a"/><rect x="3" y="32.4" width="6" height="1.6" fill="#8a5a2b"/><rect x="19" y="32.4" width="6" height="1.6" fill="#8a5a2b"/><rect x="35" y="32.4" width="6" height="1.6" fill="#8a5a2b"/></svg>`;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 44 34">${b}${base}</svg>`;
 }
+const palOf = x => esMix(x) ? {...prod(x.p), cols:itemsOf(x).map(it => prod(it.p).color||'#999')} : prod(x.p);   // el mixto usa los colores de lo que lleva
 
 function mkLog(acc, r, i, pal, det){
   const p = pal ? prod(pal.p) : {cod:'', nombre:''};
@@ -497,8 +550,8 @@ function applyOp(st, op){
   op.slots.forEach(c => { t.reefers[c.r].slots[c.i] = clone(c.d); });
   op.rf.forEach(c => Object.assign(t.reefers[c.r], c.d));
   const ids = new Set(t.catalog.map(p=>p.id));
-  if(op.slots.some(c => c.d && !ids.has(c.d.p))) return false;
-  if(op.cat.some(c => !c.d && t.reefers.some(R=>R.slots.some(x=>x && x.p===c.id)))) return false;
+  if(op.slots.some(c => c.d && !itemsOf(c.d).every(it => ids.has(it.p)))) return false;
+  if(op.cat.some(c => !c.d && t.reefers.some(R=>R.slots.some(x=>usa(x, c.id))))) return false;
   st.catalog = t.catalog; st.reefers = t.reefers;
   return true;
 }
@@ -519,7 +572,7 @@ function rebase(server, v){
 }
 /* Solo los administradores modifican. Quién lo es lo decide el servidor (lista ADMINS del Apps Script) */
 const SOLO_VER = 'Solo los administradores pueden hacer cambios';
-const EDIT = new Set(['undo','addSave','editSave','retire','editProd','pColor','pTipo','saveProd','delProd','saveRf','restore','reset']);
+const EDIT = new Set(['undo','addSave','editSave','retire','editProd','pColor','pTipo','saveProd','delProd','saveRf','restore','reset','tipoPal','mixAdd','mixModo','mixMot','mixDel','mixSave']);
 function commit(logs){
   if(!CFG.admin){ S = JSON.parse(SNAP); render(); toast(SOLO_VER); return; }
   logs = logs || [];
@@ -534,20 +587,27 @@ function commit(logs){
 
 /* ===================== Cálculos ===================== */
 function totals(){
-  const byP = {}, byR = [];
+  /* u, s y kg = stock bueno (incluye lo que está en mixtos). Lo defectuoso va aparte en def */
+  const byP = {}, byR = [], mix = {pal:0, u:0}, def = {pal:0, s:0, u:0, kg:0};
   let pal=0, s=0, u=0, kg=0, cap=0;
   S.reefers.forEach(rf => {
-    const R = {pal:0, u:0, kg:0, prods:{}};
+    const R = {pal:0, u:0, kg:0, prods:{}, con:{}};
     cap += rf.cap;
-    rf.slots.forEach(x => { if(!x) return; const p=prod(x.p), k=(+x.u||0)*(+p.kg||0);
-      const b = byP[x.p] || (byP[x.p] = {pal:0, s:0, u:0, kg:0});
-      b.pal++; b.s += +x.s||0; b.u += +x.u||0; b.kg += k;
-      R.pal++; R.u += +x.u||0; R.kg += k; R.prods[x.p]=(R.prods[x.p]||0)+1;
-      pal++; s += +x.s||0; u += +x.u||0; kg += k;
+    rf.slots.forEach(x => { if(!x) return;
+      pal++; R.pal++; R.prods[x.p] = (R.prods[x.p]||0)+1;
+      const mx = esMix(x), bad = x.p==='_DEF', visto = new Set();
+      if(mx){ (bad ? def : mix).pal++; R.con[x.p] = (R.con[x.p]||0)+1; }
+      itemsOf(x).forEach(it => { const iu = +it.u||0, is = +it.s||0, k = iu*(+prod(it.p).kg||0);
+        if(bad){ def.s += is; def.u += iu; def.kg += k; return; }
+        const b = byP[it.p] || (byP[it.p] = {pal:0, con:0, s:0, u:0, kg:0, mixU:0});
+        if(!mx) b.pal++; else { b.mixU += iu; mix.u += iu; }
+        if(!visto.has(it.p)){ visto.add(it.p); b.con++; R.con[it.p] = (R.con[it.p]||0)+1; }
+        b.s += is; b.u += iu; b.kg += k; R.u += iu; R.kg += k; s += is; u += iu; kg += k;
+      });
     });
     byR.push(R);
   });
-  return {byP, byR, pal, s, u, kg, libres:cap-pal};
+  return {byP, byR, pal, s, u, kg, mix, def, libres:cap-pal};
 }
 
 
@@ -628,7 +688,7 @@ function kpis(T){
   const used = T.byR.filter(r=>r.pal).length;
   return `<div class="kpis">
     <div class="kpi" style="--c:var(--navy3)"><span>Pallets</span><b>${fmt(T.pal)}</b><em>${occ}% ocupado</em></div>
-    <div class="kpi" style="--c:var(--blue)"><span>Unidades</span><b>${fmt(T.u)}</b><em>${fmt(T.s)} sacos/cajas</em></div>
+    <div class="kpi" style="--c:var(--blue)"><span>Unidades</span><b>${fmt(T.u)}</b><em>${T.def.u ? fmt(T.def.u)+' u defectuosas aparte' : fmt(T.s)+' sacos/cajas/tinas'}</em></div>
     <div class="kpi" style="--c:var(--red)"><span>Kilos aprox.</span><b>${fmt(T.kg)}</b><em>por presentación</em></div>
     <div class="kpi" style="--c:var(--ok)"><span>Espacios libres</span><b>${T.libres}</b><em>de ${cap} posiciones</em></div>
     <div class="kpi" style="--c:var(--warn)"><span>Reefers en uso</span><b>${used} / ${S.reefers.length}</b><em>${S.reefers.length-used} vacío${S.reefers.length-used===1?'':'s'}</em></div>
@@ -637,17 +697,18 @@ function kpis(T){
 
 function slotHTML(ri, i, x){
   if(!x) return `<button class="slot" data-act="slot" data-r="${ri}" data-i="${i}" aria-label="Vacío ${posShort(i)}"></button>`;
-  const p = prod(x.p);
-  const dim = ui.hl && ui.hl!==x.p ? ' dim' : '';
+  const p = prod(x.p), mx = esMix(x);
+  const dim = ui.hl && !(ui.hl===x.p || (x.p==='_MIX' && usa(x, ui.hl))) ? ' dim' : '';
   const partial = p.sacos && x.s < p.sacos;
-  const lb = partial ? `<span class="lb pt">${x.s}/${p.sacos}</span>` : `<span class="lb">${esc(p.corto)}</span>`;
-  const tile = /^#?f{3}(f{3})?$/i.test(p.color||'') ? '#dfe5ec' : (p.tipo==='caja' ? '#d9b98a' : p.color);
-  return `<button class="slot full${dim}${partial?' part':''}" style="--pc:${esc(tile)}" data-act="slot" data-r="${ri}" data-i="${i}" title="${esc(p.nombre)} · ${x.s} ${empOf(p)} · ${fmt(x.u)} u">${palSvg(p)}${lb}${x.nota?'<span class="nt"></span>':''}</button>`;
+  const lb = partial ? `<span class="lb pt">${x.s}/${p.sacos}</span>` : `<span class="lb${mx?(x.p==='_DEF'?' dfl':' mxl'):''}">${esc(p.corto)}</span>`;
+  const tile = /^#?f{3}(f{3})?$/i.test(p.color||'') ? '#dfe5ec' : (p.tipo==='caja' ? '#d9b98a' : p.tipo==='tina' ? '#2f7fd6' : p.color);
+  return `<button class="slot full${dim}${partial?' part':''}${mx?(x.p==='_DEF'?' def':' mix'):''}" style="--pc:${esc(tile)}" data-act="slot" data-r="${ri}" data-i="${i}" title="${mx ? esc(p.nombre+' · '+descItems(x)) : `${esc(p.nombre)} · ${x.s} ${empOf(p)} · ${fmt(x.u)} u`}">${palSvg(palOf(x))}${lb}${x.nota?'<span class="nt"></span>':''}</button>`;
 }
 
 function viewMapa(T){
   const chips = sortedCatalog().filter(p => T.byP[p.id]).map(p =>
-    `<button class="chip ${ui.hl===p.id?'on':''}" data-act="hl" data-id="${esc(p.id)}" title="${esc(p.nombre)}">${palSvg(p,26)}<span>${esc(p.corto)}${p.esquina&&/^Pavo/i.test(p.nombre)?' · '+esc(p.esquina):''}</span><b>${T.byP[p.id].pal}</b></button>`).join('');
+    `<button class="chip ${ui.hl===p.id?'on':''}" data-act="hl" data-id="${esc(p.id)}" title="${esc(p.nombre)}">${palSvg(p,26)}<span>${esc(p.corto)}${p.esquina&&/^Pavo/i.test(p.nombre)?' · '+esc(p.esquina):''}</span><b>${T.byP[p.id].con}</b></button>`).join('')
+    + ['_MIX','_DEF'].filter(id => (id==='_MIX'?T.mix:T.def).pal).map(id => `<button class="chip ${ui.hl===id?'on':''}" data-act="hl" data-id="${id}">${palSvg(ESP[id],26)}<span>${id==='_MIX'?'Mixtos':'Defectuosos'}</span><b>${(id==='_MIX'?T.mix:T.def).pal}</b></button>`).join('');
   const z = CFG.zoom||'m';
   const fsOk = !!document.documentElement.requestFullscreen;
   const tools = `<div class="tools"><div class="seg" role="group" aria-label="Tamaño">
@@ -661,7 +722,7 @@ function viewMapa(T){
     const cls = R.pal > rf.cap ? 'over' : (R.pal===rf.cap ? 'full' : '');
     let cells = '';
     for(let i=0;i<ROWS*COLS;i++) cells += slotHTML(ri, i, rf.slots[i]);
-    const hlc = ui.hl && R.prods[ui.hl] ? `<b>${R.prods[ui.hl]} resaltados</b>` : `<span>${R.kg?fmt(R.kg)+' kg':''}</span>`;
+    const hlc = ui.hl && R.con[ui.hl] ? `<b>${R.con[ui.hl]} resaltados</b>` : `<span>${R.kg?fmt(R.kg)+' kg':''}</span>`;
     return `<div class="rf"><h4><span class="nm">${esc(rf.nombre)}</span><span class="nm2">R${rf.n||ri+1}</span><span class="badge ${cls}">${R.pal}/${rf.cap}</span></h4>
       <div class="occ ${cls}"><i style="width:${Math.min(100,Math.round(R.pal/rf.cap*100))}%"></i></div>
       <div class="sub"><span>${fmt(R.u)} u</span>${hlc}</div>
@@ -676,23 +737,40 @@ function viewMapa(T){
 function resumenRows(T){
   const ids = sortedCatalog().map(p=>p.id).filter(id => T.byP[id]);
   Object.keys(T.byP).forEach(id => { if(!ids.includes(id)) ids.push(id); });
-  return ids.map(id => ({p:prod(id), r:T.byR.map(R => R.prods[id]||0), ...T.byP[id]}));
+  const rows = ids.map(id => ({p:prod(id), r:T.byR.map(R => R.prods[id]||0), ...T.byP[id]}));
+  // los pallets mixtos y defectuosos se cuentan en su propia fila
+  [['_MIX',T.mix],['_DEF',T.def]].forEach(([id,m]) => { if(m.pal) rows.push({p:prod(id), esp:true, r:T.byR.map(R => R.prods[id]||0), pal:m.pal, con:m.pal, s:0, u:0, kg:0, mixU:0}); });
+  return rows;
+}
+/* Una fila por cada producto dentro de un pallet mixto o defectuoso */
+function mixRows(){
+  const out = [];
+  S.reefers.forEach(rf => rf.slots.forEach((x,i) => { if(esMix(x)) itemsOf(x).forEach((it,k) => out.push({rf, i, x, it, k, p:prod(it.p), bad:x.p==='_DEF'})); }));
+  return out;
+}
+function tablaMixtos(T){
+  const rs = mixRows(); if(!rs.length) return '';
+  return `<div class="card"><div class="chead"><h3>Mixtos y defectuosos · contenido</h3>${xBtn('mixtos')}</div><div class="scroll"><table class="mx" style="min-width:640px">
+    <tr><th>Producto</th><th>Pallet</th><th>Ubicación</th><th>Cantidad</th><th>Unidades</th><th>Motivo</th></tr>
+    ${rs.map(w => `<tr><td><b>${esc(w.p.nombre)}</b><div class="muted">${esc(w.p.cod||'')}</div></td><td><span class="tag ${w.bad?'RETIRAR':'MOVER'}">${w.bad?'Defectuoso':'Mixto'}</span></td><td>${esc(w.rf.nombre)} ${posShort(w.i)}</td><td>${esc(cant(w.it))}</td><td>${fmt(w.it.u)}</td><td>${esc(w.it.mot||'–')}</td></tr>`).join('')}</table></div>
+    <p class="muted">Lo que está en mixtos ya está sumado en el stock de cada producto. ${T.def.u?`Lo defectuoso (${fmt(T.def.u)} u) no se suma al stock.`:''}</p></div>`;
 }
 const xBtn = (k, txt='Descargar Excel', cls='btn sm') => `<button class="${cls}" data-act="expXlsx" data-k="${k}">${ic('down')} ${txt}</button>`;
 function tablaResumen(T){
   const rows = resumenRows(T).map(x => `<tr><td><b>${esc(x.p.nombre)}</b><div class="muted">${esc(x.p.cod||'')}</div></td>
       ${x.r.map(n => n ? `<td>${n}</td>` : '<td class="nil">–</td>').join('')}
-      <td class="sum">${fmt(x.pal)}</td><td>${fmt(x.s)}</td><td>${fmt(x.u)}</td><td>${fmt(x.kg)}</td></tr>`).join('');
+      <td class="sum">${fmt(x.pal)}</td>${x.esp ? '<td class="nil">–</td>'.repeat(3) : `<td>${fmt(x.s)}</td><td>${fmt(x.u)}</td><td>${fmt(x.kg)}</td>`}</tr>`).join('');
   return `<div class="card"><div class="chead"><h3>Tabla resumen · pallets por reefer</h3>
       ${xBtn('matriz')}</div>
     <div class="scroll"><table class="mx">
-      <tr><th>Producto</th>${S.reefers.map(rf=>`<th>${esc(rf.nombre)}</th>`).join('')}<th>Total pallets</th><th>Sacos/cajas</th><th>Unidades</th><th>Kg aprox.</th></tr>${rows}
+      <tr><th>Producto</th>${S.reefers.map(rf=>`<th>${esc(rf.nombre)}</th>`).join('')}<th>Total pallets</th><th>Sacos/cajas/tinas</th><th>Unidades</th><th>Kg aprox.</th></tr>${rows}
       <tr class="tot"><td>Total</td>${T.byR.map(R=>`<td>${R.pal}</td>`).join('')}<td class="sum">${fmt(T.pal)}</td><td>${fmt(T.s)}</td><td>${fmt(T.u)}</td><td>${fmt(T.kg)}</td></tr></table></div></div>`;
 }
 function viewResumen(T){
   const maxU = Math.max(1, ...Object.values(T.byP).map(b=>b.u));
-  const rowsP = sortedCatalog().filter(p => T.byP[p.id]).map(p => { const b=T.byP[p.id];
-    return `<tr><td><div class="pn">${palSvg(p,32)}<div>${esc(p.nombre)}<div class="muted">${[p.cod,p.esquina].filter(Boolean).map(esc).join(' · ')}</div></div></div></td>
+  const rowsP = resumenRows(T).map(b => { const p = b.p;
+    if(b.esp) return `<tr><td><div class="pn">${palSvg(p,32)}<div>${p.id==='_MIX'?'Pallets mixtos':'Pallets defectuosos'}<div class="muted">${p.id==='_MIX'?`${fmt(T.mix.u)} u, ya sumadas arriba`:`${fmt(T.def.u)} u, no suman al stock`}</div></div></div></td><td>${b.pal}</td><td class="hs">–</td><td>–</td><td>–</td></tr>`;
+    return `<tr><td><div class="pn">${palSvg(p,32)}<div>${esc(p.nombre)}<div class="muted">${[p.cod,p.esquina].filter(Boolean).map(esc).join(' · ')}${b.mixU?`<br>${fmt(b.mixU)} u en mixtos`:''}</div></div></div></td>
       <td>${b.pal}</td><td class="hs">${fmt(b.s)} <span class="muted">${empOf(p)}</span></td><td>${fmt(b.u)}<div class="mbar"><i style="width:${Math.round(b.u/maxU*100)}%"></i></div></td><td>${p.kg?fmt(b.kg):'—'}</td></tr>`; }).join('');
   const rowsR = S.reefers.map((rf,ri) => { const R=T.byR[ri];
     const ps = Object.entries(R.prods).map(([id,c]) => `${esc(prod(id).corto)} (${c})`).join(' · ') || 'vacío';
@@ -701,14 +779,14 @@ function viewResumen(T){
   return `<div class="chead"><span class="muted">El Excel completo trae todo en hojas separadas: por producto, por reefer, pallets por reefer e inventario detallado.</span>${xBtn('todo','Descargar todo en Excel','btn pri')}</div>
     <div class="cols two" style="margin-bottom:16px">
     <div class="card"><div class="chead"><h3>Por producto · stock</h3>${xBtn('producto')}</div><div class="scroll"><table>
-      <tr><th>Producto</th><th>Pallets</th><th class="hs">Sacos/cajas</th><th>Unidades</th><th>Kg</th></tr>${rowsP}
+      <tr><th>Producto</th><th>Pallets</th><th class="hs">Sacos/cajas/tinas</th><th>Unidades</th><th>Kg</th></tr>${rowsP}
       <tr class="tot"><td>Total</td><td>${T.pal}</td><td class="hs">${fmt(T.s)}</td><td>${fmt(T.u)}</td><td>${fmt(T.kg)}</td></tr></table></div>
       <p class="muted">Kg aproximados: unidades × peso de la presentación (en los rangos se toma el menor: 6-7 kg = 6 kg, 7-8 kg = 7 kg).</p></div>
     <div class="card"><div class="chead"><h3>Por reefer</h3>${xBtn('reefer')}</div><div class="scroll"><table>
       <tr><th>Reefer</th><th>Pallets</th><th>Unidades</th><th>Kg</th></tr>${rowsR}
       <tr class="tot"><td>Total</td><td>${T.pal}</td><td>${fmt(T.u)}</td><td>${fmt(T.kg)}</td></tr></table></div></div>
     </div>
-    ${tablaResumen(T)}
+    ${tablaResumen(T)}${tablaMixtos(T)}
     <div class="btns">${xBtn('inventario','Descargar inventario detallado (Excel)','btn')}</div>`;
 }
 
@@ -745,7 +823,7 @@ function viewHistorial(){
 function viewCatalogo(T){
   const list = sortedCatalog().map(p => { const k = classOf(p);
     return `<div class="prow${k.r?' rg':''}">${palSvg(p,44)}<div class="grow"><b>${esc(p.nombre)}${k.r?`<span class="rgtag">cuenta como ${k.c} kg</span>`:''}</b>
-      <span class="muted">${[p.cod, p.esquina&&('esquina '+p.esquina)].filter(Boolean).map(esc).join(' · ')}${p.desc?'<br>'+esc(p.desc):''}<br>${p.sacos} ${empOf(p)} × ${fmt(upr(p))} u = ${fmt(p.uds)} u por pallet${p.kg?' · '+fmt(p.kg)+' kg/u':''}${p.pesoNeto?' · peso neto prom. '+fmt(p.pesoNeto)+' kg':''}${T.byP[p.id]?' · <b>'+T.byP[p.id].pal+' pallets</b>':''}</span></div>
+      <span class="muted">${[p.cod, p.esquina&&('esquina '+p.esquina)].filter(Boolean).map(esc).join(' · ')}${p.desc?'<br>'+esc(p.desc):''}<br>${p.sacos} ${empOf(p)} × ${fmt(upr(p))} u = ${fmt(p.uds)} u por pallet${p.kg?' · '+fmt(p.kg)+' kg/u':''}${p.pesoNeto?' · peso neto prom. '+fmt(p.pesoNeto)+' kg':''}${T.byP[p.id]?' · <b>'+T.byP[p.id].con+' pallets</b>':''}</span></div>
       ${CFG.admin ? `<button class="btn sm" data-act="editProd" data-id="${esc(p.id)}">Editar</button>` : ''}</div>`; }).join('');
   return `<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px"><h3 style="margin:0">Productos y presentaciones</h3>
     ${CFG.admin ? '<button class="btn pri sm" data-act="editProd" data-id="">+ Nuevo producto</button>' : ''}</div>
@@ -769,7 +847,7 @@ function viewAjustes(){
       <div class="btns" style="margin-top:14px"><button class="btn pri" data-act="saveRf">Guardar reefers</button></div>
       <p class="muted" style="margin-bottom:0">Espacios libres = capacidad referencial − pallets. Cada reefer admite hasta ${ROWS*COLS} posiciones para cuando entra alguno más acomodando.</p></div>`}
     </div>
-    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.6</p>`;
+    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.7</p>`;
 }
 
 /* ===================== Hoja: pallet (agregar / editar cantidad) ===================== */
@@ -807,6 +885,13 @@ function freeAfter(r, i){ const out=[]; const sl=S.reefers[r].slots; for(let k=i
 /* Consulta de un pallet, sin edición */
 function verPallet(r, i){
   const rf = S.reefers[r], x = rf.slots[i]; if(!x){ toast(`${rf.nombre} ${posShort(i)}: espacio libre`); return; }
+  if(esMix(x)){
+    openSheet(`<h3>${esc(prod(x.p).nombre)}</h3><div class="muted">${esc(rf.nombre)} · ${posLong(i)}</div>
+      <div class="big"><div class="pic">${palSvg(palOf(x),58)}</div><div style="font-size:14px"><b>${itemsOf(x).length} producto${itemsOf(x).length===1?'':'s'} · ${fmt(x.u)} u</b>${x.nota?'<br>Nota: '+esc(x.nota):''}<br>Ingreso: ${esc(x.f||'—')}</div></div>
+      <ul class="itl">${itemsOf(x).map(it => `<li><span>${esc(prod(it.p).nombre)}${it.mot?`<br><span class="muted">${esc(it.mot)}</span>`:''}</span><b>${esc(cant(it))}</b></li>`).join('')}</ul>
+      <div class="actions"><button class="btn wide" data-act="closeSheet">Cerrar</button></div>`, false);
+    return;
+  }
   const p = prod(x.p), e = empOf(p);
   openSheet(`<h3>${esc(p.nombre)}</h3><div class="muted">${esc(rf.nombre)} · ${posLong(i)}</div>
     <div class="big"><div class="pic">${palSvg(p,58)}</div><div style="font-size:14px"><b>${fmt(x.s)} ${e} · ${fmt(x.u)} u</b>${p.kg?` · ${fmt(x.u*p.kg)} kg`:''}
@@ -814,14 +899,77 @@ function verPallet(r, i){
       ${x.nota?'<br>Nota: '+esc(x.nota):''}<br>Ingreso: ${esc(x.f||'—')}</div></div>
     <div class="actions"><button class="btn wide" data-act="closeSheet">Cerrar</button></div>`, false);
 }
+const tipoSeg = (r, i, on, x) => `<div class="tseg">${[['uno','Un producto'],['_MIX','Mixto'],['_DEF','Defectuosos']].filter(([k]) => k!=='uno' || !esMix(x)).map(([k,n]) => `<button type="button" class="${k===on?'on':''}" data-act="tipoPal" data-k="${k}" data-r="${r}" data-i="${i}">${n}</button>`).join('')}</div>`;
+/* Pallet mixto o de defectuosos: se toca el producto y suma 1, por unidad o por empaque; las cantidades también se escriben */
+function openMix(r, i, k){
+  const rf = S.reefers[r], x = rf.slots[i], add = !x;
+  if(!S.catalog.length){ toast('Primero crea un producto en Catálogo'); return; }
+  if(!ui.mx || ui.mx.r!==r || ui.mx.i!==i)
+    ui.mx = {r, i, modo:ui.mxModo||'u', mot:MOTIVOS[0], nota:x?x.nota||'':'', rows:x ? itemsOf(x).map(it => ({p:it.p, s:+it.s||0, su:esMix(x) ? +it.su||0 : Math.max(0, Math.round(it.u - it.s*upr(prod(it.p)))), mot:it.mot||''})) : []};
+  const M = ui.mx, def = k==='_DEF'; M.k = k;
+  if(def) M.rows.forEach(w => { if(!w.mot) w.mot = M.mot; });
+  openSheet(`<h3>${add?'Agregar':'Editar'} pallet · ${esc(rf.nombre)}</h3><div class="muted">${posLong(i)}</div>
+    ${tipoSeg(r, i, k, x)}
+    ${def ? `<label>Motivo de lo que vas a tocar</label><div class="mots" id="mxMot">${MOTIVOS.map(m => `<button type="button" data-act="mixMot" data-m="${esc(m)}" class="${m===M.mot?'on':''}">${esc(m)}</button>`).join('')}</div>` : ''}
+    <div class="mxbar"><div class="tseg" id="mxModo"><button type="button" data-act="mixModo" data-m="u" class="${M.modo==='u'?'on':''}">+1 unidad</button><button type="button" data-act="mixModo" data-m="s" class="${M.modo==='s'?'on':''}">+1 saco/caja/tina</button></div>
+      <input id="mxQ" placeholder="Buscar producto o código" autocomplete="off"></div>
+    <div class="mxt" id="mxT"></div>
+    <div id="mxL" style="margin-top:12px"></div><div class="mxtot" id="mxTot"></div>
+    <label>Nota / lote (opcional)<input id="mxNota" maxlength="80" value="${esc(M.nota)}"></label>
+    <div class="actions"><button class="btn pri wide" data-act="mixSave" data-r="${r}" data-i="${i}">${add?'Agregar pallet':'Guardar cambios'}</button>
+      ${add ? '' : `<button class="btn red wide" data-act="retire" data-r="${r}" data-i="${i}">Retirar pallet (despacho)</button>`}
+      <button class="btn wide" data-act="closeSheet">Cancelar</button></div>`);
+  $('#mxQ').oninput = mixTiles;
+  $('#mxQ').onkeydown = e => { if(e.key==='Enter'){ const b = $('#mxT button'); if(b){ mixAdd(b.dataset.id); e.target.select(); } } };
+  $('#mxNota').oninput = e => { M.nota = e.target.value; };
+  const L = $('#mxL');
+  L.oninput = e => { const w = M.rows[+e.target.dataset.w]; if(!w) return;
+    if(e.target.tagName==='SELECT') w.mot = e.target.value; else w[e.target.dataset.c] = Math.max(0, Math.round(+e.target.value)||0);
+    mixTiles(); mixTot(); };
+  L.onfocusin = e => { if(e.target.tagName==='INPUT') e.target.select(); };
+  mixTiles(); mixList();
+}
+const mixU = w => Math.round(w.s*upr(prod(w.p))) + w.su;
+function mixTiles(){
+  const q = $('#mxQ').value.trim().toLowerCase(), M = ui.mx;
+  $('#mxT').innerHTML = sortedCatalog().filter(p => !q || [p.nombre,p.cod,p.corto,p.desc].join(' ').toLowerCase().includes(q)).map(p => {
+    const u = M.rows.filter(w => w.p===p.id).reduce((a,w) => a+mixU(w), 0);
+    return `<button type="button" class="${classOf(p).r?'rg':''}${u?' on':''}" data-act="mixAdd" data-id="${esc(p.id)}" title="${esc(p.nombre)}">${palSvg(p,34)}<b>${esc(p.corto||p.nombre)}</b><small>${esc(p.cod||'')}</small>${u?`<em>${fmt(u)} u</em>`:''}</button>`; }).join('') || '<p class="muted">Sin resultados.</p>';
+}
+function mixList(){
+  const M = ui.mx, def = M.k==='_DEF';
+  $('#mxL').innerHTML = M.rows.length ? M.rows.map((w,n) => { const p = prod(w.p), e = EMP[p.tipo]||EMP.saco;
+    return `<div class="mxr"><div class="nm3">${esc(p.nombre)}${def ? `<select data-w="${n}" aria-label="Motivo">${[...new Set([...MOTIVOS, w.mot])].filter(Boolean).map(m => `<option${m===w.mot?' selected':''}>${esc(m)}</option>`).join('')}</select>` : ''}</div>
+      <label>${e[2]}<input data-w="${n}" data-c="s" type="number" inputmode="numeric" min="0" value="${w.s||''}" placeholder="0"></label>
+      <label>Unid.<input data-w="${n}" data-c="su" type="number" inputmode="numeric" min="0" value="${w.su||''}" placeholder="0"></label>
+      <button type="button" class="x" data-act="mixDel" data-w="${n}" aria-label="Quitar">×</button></div>`; }).join('')
+    : '<p class="muted" style="margin:0">Toca los productos de arriba para agregarlos. Cada toque suma 1.</p>';
+  mixTot();
+}
+function mixTot(){
+  const w = ui.mx.rows, n = new Set(w.map(a=>a.p)).size;
+  $('#mxTot').innerHTML = w.length ? `<span>${n} producto${n===1?'':'s'}</span><span>${fmt(w.reduce((a,b)=>a+mixU(b),0))} u en total</span>` : '';
+}
+function mixAdd(id){
+  const M = ui.mx, mot = M.k==='_DEF' ? M.mot : '';
+  let w = M.rows.find(a => a.p===id && (M.k!=='_DEF' || a.mot===mot));
+  if(!w){ w = {p:id, s:0, su:0, mot}; M.rows.unshift(w); }
+  if(M.modo==='s') w.s++; else w.su++;
+  const sc = $('#mxT').scrollTop; mixTiles(); $('#mxT').scrollTop = sc; mixList();
+}
 function openPallet(r, i){
+  const cur = S.reefers[r].slots[i]; ui.mx = null;
+  if(esMix(cur)){ ui.ref = clone(cur); openMix(r, i, cur.p); return; }
+  openUno(r, i);
+}
+function openUno(r, i){
   const rf = S.reefers[r], x = rf.slots[i], add = !x; ui.ref = clone(x);
   const pid = x ? x.p : (ui.lastP && S.catalog.some(p=>p.id===ui.lastP) ? ui.lastP : (S.catalog[0]||{}).id);
   if(!pid){ toast('Primero crea un producto en Catálogo'); return; }
   const opts = prodOptions(pid);
   const free = freeAfter(r,i).length;
   openSheet(`<h3>${add?'Agregar pallet':'Editar pallet'} · ${esc(rf.nombre)}</h3>
-    <div class="muted">${posLong(i)}</div>
+    <div class="muted">${posLong(i)}</div>${tipoSeg(r, i, 'uno', x)}
     <div class="big"><div class="pic" id="fPic"></div><div id="fInfo" style="font-size:13px"></div></div>
     <label>Producto<select id="fP">${opts}</select></label>
     <label><span id="fEmp">Sacos</span> en el pallet<div class="step"><button type="button" data-st="-1">−</button><input id="fS" type="number" inputmode="numeric" min="0"><button type="button" data-st="1">+</button></div></label>
@@ -838,9 +986,9 @@ function openPallet(r, i){
   const fP=$('#fP'), fS=$('#fS'), fU=$('#fU');
   const refresh = () => { const p=prod(fP.value), e=empOf(p), k=classOf(p);
     $('#fPic').innerHTML = palSvg(p,58);
-    $('#fEmp').textContent = e==='cajas' ? 'Cajas' : 'Sacos';
+    $('#fEmp').textContent = (EMP[p.tipo]||EMP.saco)[2];
     fP.classList.toggle('rg', k.r);
-    $('#fInfo').innerHTML = `<b>${esc(p.nombre)}</b>${k.r?`<span class="rgtag">cuenta como ${k.c} kg</span>`:''}${p.cod?'<br>Código '+esc(p.cod):''}${p.esquina&&p.tipo==='saco'?' · esquina '+esc(p.esquina):''}<br>Completo: <b>${p.sacos} ${e} = ${p.uds} u</b> (${fmt(upr(p))} u por ${e==='cajas'?'caja':'saco'})${p.pesoNeto?'<br>Peso neto prom.: '+fmt(p.pesoNeto)+' kg/pallet':''}`; };
+    $('#fInfo').innerHTML = `<b>${esc(p.nombre)}</b>${k.r?`<span class="rgtag">cuenta como ${k.c} kg</span>`:''}${p.cod?'<br>Código '+esc(p.cod):''}${p.esquina&&p.tipo==='saco'?' · esquina '+esc(p.esquina):''}<br>Completo: <b>${p.sacos} ${e} = ${p.uds} u</b> (${fmt(upr(p))} u por ${(EMP[p.tipo]||EMP.saco)[1]})${p.pesoNeto?'<br>Peso neto prom.: '+fmt(p.pesoNeto)+' kg/pallet':''}`; };
   const calcU = () => { const p=prod(fP.value); if(fS.value!=='') fU.value = Math.round((+fS.value)*upr(p)); };
   const setFull = () => { const p=prod(fP.value); fS.value=p.sacos; fU.value=p.uds; };
   if(x){ fS.value=x.s; fU.value=x.u; } else setFull();
@@ -868,10 +1016,11 @@ function openProd(id){
       <label>Etiqueta en el mapa<input id="pT" value="${esc(p.corto)}" maxlength="8" placeholder="Ej. 8 kg"></label></div>
     <label>Descripción SAP (opcional)<input id="pD" value="${esc(p.desc)}"></label>
     <label>Empaque</label><div class="forms">
-      <button type="button" data-act="pTipo" data-t="saco" class="${p.tipo!=='caja'?'on':''}">Sacos</button>
-      <button type="button" data-act="pTipo" data-t="caja" class="${p.tipo==='caja'?'on':''}">Cajas</button></div>
-    <label>Color de esquina del saco / franja de la caja</label><div class="swatches">${sw}</div>
-    <div class="row2"><label>Sacos/cajas por pallet<input id="pS" type="number" inputmode="numeric" min="1" value="${p.sacos}"></label>
+      <button type="button" data-act="pTipo" data-t="saco" class="${!['caja','tina'].includes(p.tipo)?'on':''}">Sacos</button>
+      <button type="button" data-act="pTipo" data-t="caja" class="${p.tipo==='caja'?'on':''}">Cajas</button>
+      <button type="button" data-act="pTipo" data-t="tina" class="${p.tipo==='tina'?'on':''}">Tinas azules</button></div>
+    <label>Color de esquina del saco / franja de la caja / etiqueta de la tina</label><div class="swatches">${sw}</div>
+    <div class="row2"><label>Sacos/cajas/tinas por pallet<input id="pS" type="number" inputmode="numeric" min="1" value="${p.sacos}"></label>
       <label>Unidades por pallet<input id="pU" type="number" inputmode="numeric" min="1" value="${p.uds}"></label></div>
     <div class="row2"><label>Kg por unidad (para el total; en rangos el menor)<input id="pK" type="number" inputmode="decimal" min="0" step="0.1" value="${p.kg}"></label>
       <label>Peso neto prom. por pallet (kg)<input id="pW" type="number" inputmode="decimal" min="0" step="1" value="${p.pesoNeto||''}"></label></div>
@@ -981,12 +1130,31 @@ const ACT = {
     ui.lastP = f.p; closeSheet(); commit(logs);
     toast(targets.length<n ? `Solo había ${targets.length} espacios libres; se agregaron ${targets.length}` : `${targets.length} pallet${targets.length>1?'s':''} agregado${targets.length>1?'s':''}`);
   },
+  tipoPal: el => { const r=+el.dataset.r, i=+el.dataset.i, k=el.dataset.k; if(k==='uno') openUno(r,i); else openMix(r,i,k); },
+  mixAdd: el => mixAdd(el.dataset.id),
+  mixModo: el => { ui.mx.modo = ui.mxModo = el.dataset.m; document.querySelectorAll('#mxModo button').forEach(b => b.classList.toggle('on', b===el)); },
+  mixMot: el => { ui.mx.mot = el.dataset.m; document.querySelectorAll('#mxMot button').forEach(b => b.classList.toggle('on', b===el)); },
+  mixDel: el => { ui.mx.rows.splice(+el.dataset.w, 1); mixTiles(); mixList(); },
+  mixSave: el => {
+    const r=+el.dataset.r, i=+el.dataset.i; if(stale(r,i)) return;
+    const M = ui.mx, def = M.k==='_DEF', old = S.reefers[r].slots[i], by = new Map();
+    M.rows.forEach(w => { if(!(w.s>0 || w.su>0) || !S.catalog.some(p=>p.id===w.p)) return;      // junta líneas repetidas
+      const key = w.p+'|'+(def?w.mot:''), a = by.get(key) || {p:w.p, s:0, su:0, u:0}; if(def) a.mot = w.mot || MOTIVOS[0];
+      a.s += w.s; a.su += w.su; a.u += mixU(w); by.set(key, a); });
+    const items = [...by.values()];
+    if(!items.length){ toast('Agrega al menos un producto con cantidad'); return; }
+    const pal = {p:M.k, s:items.reduce((a,b)=>a+b.s,0), u:items.reduce((a,b)=>a+b.u,0), nota:M.nota.trim(), f:old&&old.f || today(), items};
+    if(old && same(old, pal)){ closeSheet(); return; }
+    const acc = old ? 'EDITAR' : 'AGREGAR', det = (old ? (old.p!==pal.p ? `Antes: ${prod(old.p).nombre} (${old.u} u) · Ahora: ` : `u: ${old.u} → ${pal.u} · `) : 'Ingreso · ') + descItems(pal) + (pal.nota ? ' · '+pal.nota : '');
+    S.reefers[r].slots[i] = pal; closeSheet(); commit([mkLog(acc, r, i, pal, det)]);
+    toast(old ? 'Pallet actualizado' : (def ? 'Pallet de defectuosos agregado' : 'Pallet mixto agregado'));
+  },
   editSave: el => {
     const r=+el.dataset.r, i=+el.dataset.i, f=readPalletForm(); if(!f || stale(r,i)) return;
     const old = S.reefers[r].slots[i];
     if(f.u===0){ if(!confirm('Quedó en 0 unidades. ¿Retirar el pallet del reefer?')) return;
       S.reefers[r].slots[i]=null; closeSheet(); commit([mkLog('RETIRAR', r, i, old, 'Quedó en 0')]); return; }
-    const pal = {...old, ...f};
+    const pal = {...old, ...f}; delete pal.items;
     const d = [];
     if(old.p!==f.p) d.push(`Producto: ${prod(old.p).nombre} → ${prod(f.p).nombre}`);
     if(old.s!==f.s) d.push(`${empOf(prod(f.p))}: ${old.s} → ${f.s}`);
@@ -998,7 +1166,7 @@ const ACT = {
   retire: el => {
     const r=+el.dataset.r, i=+el.dataset.i; if(stale(r,i)) return; const x=S.reefers[r].slots[i];
     if(!confirm(`¿Retirar el pallet de ${prod(x.p).nombre} (${x.u} u) de ${S.reefers[r].nombre}?`)) return;
-    S.reefers[r].slots[i]=null; closeSheet(); commit([mkLog('RETIRAR', r, i, x, 'Despacho / retiro')]); toast('Pallet retirado');
+    S.reefers[r].slots[i]=null; closeSheet(); commit([mkLog('RETIRAR', r, i, x, 'Despacho / retiro'+(esMix(x) ? ' · '+descItems(x) : ''))]); toast('Pallet retirado');
   },
   editProd: el => openProd(el.dataset.id),
   pColor: el => { ui.pf.color = el.dataset.c; ui.pf.esquina = el.dataset.n; refreshPPic(); },
@@ -1006,17 +1174,17 @@ const ACT = {
   saveProd: el => {
     const id = el.dataset.id;
     const d = {cod:$('#pC').value.trim(), nombre:$('#pN').value.trim(), desc:$('#pD').value.trim(), corto:$('#pT').value.trim(),
-               color:ui.pf.color, esquina:ui.pf.esquina, tipo:ui.pf.tipo, emp:ui.pf.tipo==='caja'?'cajas':'sacos',
+               color:ui.pf.color, esquina:ui.pf.esquina, tipo:ui.pf.tipo, emp:(EMP[ui.pf.tipo]||EMP.saco)[0],
                sacos:Math.round(+$('#pS').value), uds:Math.round(+$('#pU').value), kg:+$('#pK').value||0, pesoNeto:+$('#pW').value||0};
     if(!d.corto) d.corto = d.nombre.replace(/^Pavo x /i,'').slice(0,7);
-    if(!d.nombre || !(d.sacos>0) || !(d.uds>0)){ toast('Completa nombre, sacos y unidades por pallet'); return; }
+    if(!d.nombre || !(d.sacos>0) || !(d.uds>0)){ toast('Completa nombre, sacos/cajas/tinas y unidades por pallet'); return; }
     if(id && !S.catalog.some(p=>p.id===id)){ closeSheet(); render(); toast('Otro equipo eliminó este producto'); return; }
     if(id){ Object.assign(prod(id), d); } else S.catalog.push({id:'p'+Date.now().toString(36), ...d});
     closeSheet(); commit([{...mkLog('CATALOGO'), cod:d.cod, prod:d.nombre, det:(id?'Producto editado':'Producto nuevo')+`: ${d.sacos} ${d.emp} = ${d.uds} u por pallet`}]);
   },
   delProd: el => {
     const id = el.dataset.id;
-    if(S.reefers.some(r=>r.slots.some(x=>x&&x.p===id))){ toast('No se puede eliminar: hay pallets de este producto en los reefers'); return; }
+    if(S.reefers.some(r=>r.slots.some(x=>usa(x,id)))){ toast('No se puede eliminar: hay pallets de este producto en los reefers'); return; }
     if(!confirm('¿Eliminar este producto del catálogo?')) return;
     const p = prod(id); S.catalog = S.catalog.filter(x=>x.id!==id); closeSheet();
     commit([{...mkLog('CATALOGO'), cod:p.cod, prod:p.nombre, det:'Producto eliminado'}]);
@@ -1043,7 +1211,7 @@ const ACT = {
   },
   expXlsx: el => {
     const k = el.dataset.k, H = hojasExcel(totals());
-    const name = {todo:'resumen_completo_reefers', producto:'stock_por_producto', reefer:'resumen_por_reefer', matriz:'pallets_por_reefer', inventario:'inventario_reefers'}[k];
+    const name = {todo:'resumen_completo_reefers', producto:'stock_por_producto', reefer:'resumen_por_reefer', matriz:'pallets_por_reefer', mixtos:'mixtos_y_defectuosos', inventario:'inventario_reefers'}[k];
     download(`${name}_${today()}.xlsx`, libroXlsx(k==='todo' ? Object.values(H) : [H[k]]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     toast('Excel descargado');
   },
@@ -1094,24 +1262,31 @@ const xCol = n => { let s=''; for(n++; n>0; n=Math.floor((n-1)/26)) s = String.f
 function hojasExcel(T){
   const rs = resumenRows(T), nR = S.reefers.length, S1 = {sum:1};
   const nota = 'Kg aproximados: unidades × peso de la presentación (en los rangos se toma el menor: 6-7 kg = 6 kg).';
-  const inv = [];
-  S.reefers.forEach(rf => rf.slots.forEach((x,i) => { if(!x) return; const p = prod(x.p);
-    inv.push([rf.nombre, posShort(i), Math.floor(i/COLS)+1, i%COLS?'Der':'Izq', p.cod, p.nombre, p.esquina, x.s, empOf(p), x.u, (+x.u||0)*(+p.kg||0), x.nota, (x.f||'').split('-').reverse().join('/')]); }));
-  return {
-    producto: {name:'Por producto', title:'Stock por producto', nota,
-      cols:[['Código',11,'t'],['Producto',38,'t'],['Pallets',11,'i',S1],['Sacos/cajas',13,'i',S1],['Empaque',11,'t'],['Unidades',13,'i',S1],['Kg aprox.',13,'d',S1]],
-      rows:rs.map(x => [x.p.cod, x.p.nombre, x.pal, x.s, empOf(x.p), x.u, x.kg])},
-    reefer: {name:'Por reefer', title:'Resumen por reefer', nota,
+  const inv = [], SC = 'Sacos/cajas/ tinas';
+  S.reefers.forEach(rf => rf.slots.forEach((x,i) => { if(!x) return; const bad = x.p==='_DEF', mx = esMix(x);
+    itemsOf(x).forEach(it => { const p = prod(it.p);
+      inv.push([rf.nombre, posShort(i), Math.floor(i/COLS)+1, i%COLS?'Der':'Izq', bad?'Defectuoso':(mx?'Mixto':'Un producto'), p.cod, p.nombre, p.esquina, bad?0:it.s, empOf(p), bad?0:it.u, bad?0:(+it.u||0)*(+p.kg||0), bad?it.u:0, mx?cant(it):'', it.mot||'', x.nota, (x.f||'').split('-').reverse().join('/')]); }); }));
+  const mxs = mixRows(), notaS = nota + ' Los defectuosos no se suman al stock.';
+  const H = {
+    producto: {name:'Por producto', title:'Stock por producto', nota:notaS,
+      cols:[['Código',11,'t'],['Producto',38,'t'],['Pallets',11,'i',S1],[SC,13,'i',S1],['Empaque',11,'t'],['Unidades',13,'i',S1],['De ellas, en mixtos',13,'i',S1],['Kg aprox.',13,'d',S1]],
+      rows:rs.map(x => [x.p.cod, x.esp ? (x.p.id==='_MIX'?'Pallets mixtos (unidades ya sumadas)':`Pallets defectuosos (${T.def.u} u aparte)`) : x.p.nombre, x.pal, x.s, empOf(x.p), x.u, x.mixU, x.kg])},
+    reefer: {name:'Por reefer', title:'Resumen por reefer', nota:notaS,
       cols:[['Reefer',14,'t'],['Productos (pallets)',52,'t'],['Pallets',11,'i',S1],['Capacidad',11,'i',S1],['% ocupado',11,'p',{f:r=>`IF(D${r}>0,C${r}/D${r},0)`, tot:1}],['Unidades',13,'i',S1],['Kg aprox.',13,'d',S1]],
       rows:S.reefers.map((rf,i) => { const R = T.byR[i]; return [rf.nombre, Object.entries(R.prods).map(([id,c])=>`${prod(id).corto} (${c})`).join(' · ') || 'vacío', R.pal, rf.cap, rf.cap ? R.pal/rf.cap : 0, R.u, R.kg]; }),
       totv:{4:(c => c ? T.pal/c : 0)(S.reefers.reduce((a,r)=>a+r.cap,0))}},
-    matriz: {name:'Pallets por reefer', title:'Pallets de cada producto por reefer', nota, blank:true,
-      cols:[['Código',11,'t'],['Producto',38,'t'],...S.reefers.map(rf=>[rf.nombre,10,'i',S1]),['Total pallets',13,'b',{sum:1, f:r=>`SUM(C${r}:${xCol(1+nR)}${r})`}],['Sacos/cajas',13,'i',S1],['Unidades',13,'i',S1],['Kg aprox.',13,'d',S1]],
+    matriz: {name:'Pallets por reefer', title:'Pallets de cada producto por reefer', nota:notaS, blank:true,
+      cols:[['Código',11,'t'],['Producto',38,'t'],...S.reefers.map(rf=>[rf.nombre,10,'i',S1]),['Total pallets',13,'b',{sum:1, f:r=>`SUM(C${r}:${xCol(1+nR)}${r})`}],[SC,13,'i',S1],['Unidades',13,'i',S1],['Kg aprox.',13,'d',S1]],
       rows:rs.map(x => [x.p.cod, x.p.nombre, ...x.r, x.pal, x.s, x.u, x.kg])},
-    inventario: {name:'Inventario', title:'Inventario detallado (un pallet por fila)', nota, filter:true,
-      cols:[['Reefer',12,'t'],['Posición',10,'t'],['Fila (1=fondo)',10,'i'],['Lado',7,'t'],['Código',11,'t'],['Producto',38,'t'],['Esquina',14,'t'],['Sacos/cajas',12,'i',S1],['Empaque',10,'t'],['Unidades',11,'i',S1],['Kg aprox.',12,'d',S1],['Nota',26,'t'],['Ingreso',12,'t']],
+    mixtos: {name:'Mixtos y defectuosos', title:'Contenido de pallets mixtos y defectuosos', nota:notaS, filter:true,
+      cols:[['Reefer',12,'t'],['Posición',10,'t'],['Pallet',13,'t'],['Código',11,'t'],['Producto',38,'t'],['Cantidad',22,'t'],['Unidades',11,'i',S1],['Kg aprox.',12,'d',S1],['Motivo',18,'t'],['Nota',26,'t'],['Ingreso',12,'t']],
+      rows:mxs.map(w => [w.rf.nombre, posShort(w.i), w.bad?'Defectuoso':'Mixto', w.p.cod, w.p.nombre, cant(w.it), w.it.u, (+w.it.u||0)*(+w.p.kg||0), w.it.mot||'', w.x.nota, (w.x.f||'').split('-').reverse().join('/')])},
+    inventario: {name:'Inventario', title:'Inventario detallado', nota:notaS, filter:true,
+      cols:[['Reefer',12,'t'],['Posición',10,'t'],['Fila (1=fondo)',10,'i'],['Lado',7,'t'],['Tipo de pallet',13,'t'],['Código',11,'t'],['Producto',38,'t'],['Esquina',14,'t'],[SC,12,'i',S1],['Empaque',10,'t'],['Unidades',11,'i',S1],['Kg aprox.',12,'d',S1],['Unid. defectuosas',13,'i',S1],['Cantidad en mixto',20,'t'],['Motivo',16,'t'],['Nota',26,'t'],['Ingreso',12,'t']],
       rows:inv}
   };
+  if(!mxs.length) delete H.mixtos;
+  return H;
 }
 function hojaXml(h){
   const x = v => esc(String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,''));
