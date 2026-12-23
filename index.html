@@ -210,6 +210,15 @@ select option.rg,select.rg{background:#e9edf2;color:#4f5b6c}
 select option:not(.rg){background:#fff;color:var(--ink)}
 .prow.rg{background:#f4f6f9}
 .rgtag{display:inline-block;font-size:10.5px;font-weight:700;background:#e3e8ef;color:#5b6676;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.chead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.chead h3{margin:0}
+/* Tabla resumen: producto fijo a la izquierda al deslizar */
+table.mx{border-collapse:separate;border-spacing:0;min-width:940px}
+.mx th,.mx td{white-space:nowrap}
+.mx th:first-child,.mx td:first-child{position:sticky;left:0;z-index:1;background:#fff;border-right:1px solid var(--line);white-space:normal;min-width:150px}
+.mx th:first-child{background:#f8fafc}
+.mx .sum{background:#f8fafc;font-weight:700}
+.mx .nil{color:#b6bfcb}
 .agrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 @media (min-width:1100px){ .agrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .agrid .card{margin:0} }
 :fullscreen{background:var(--bg)}
@@ -655,6 +664,22 @@ function viewMapa(T){
     <div class="reefers">${cards}</div>`;
 }
 
+/* Filas de la tabla resumen: pallets de cada producto por reefer y totales (la misma data va a pantalla y a Excel) */
+function resumenRows(T){
+  const ids = sortedCatalog().map(p=>p.id).filter(id => T.byP[id]);
+  Object.keys(T.byP).forEach(id => { if(!ids.includes(id)) ids.push(id); });
+  return ids.map(id => ({p:prod(id), r:T.byR.map(R => R.prods[id]||0), ...T.byP[id]}));
+}
+function tablaResumen(T){
+  const rows = resumenRows(T).map(x => `<tr><td><b>${esc(x.p.nombre)}</b><div class="muted">${esc(x.p.cod||'')}</div></td>
+      ${x.r.map(n => n ? `<td>${n}</td>` : '<td class="nil">–</td>').join('')}
+      <td class="sum">${fmt(x.pal)}</td><td>${fmt(x.s)}</td><td>${fmt(x.u)}</td><td>${fmt(x.kg)}</td></tr>`).join('');
+  return `<div class="card"><div class="chead"><h3>Tabla resumen · pallets por reefer</h3>
+      <button class="btn pri sm" data-act="expXlsx">${ic('down')} Descargar Excel</button></div>
+    <div class="scroll"><table class="mx">
+      <tr><th>Producto</th>${S.reefers.map(rf=>`<th>${esc(rf.nombre)}</th>`).join('')}<th>Total pallets</th><th>Sacos/cajas</th><th>Unidades</th><th>Kg aprox.</th></tr>${rows}
+      <tr class="tot"><td>Total</td>${T.byR.map(R=>`<td>${R.pal}</td>`).join('')}<td class="sum">${fmt(T.pal)}</td><td>${fmt(T.s)}</td><td>${fmt(T.u)}</td><td>${fmt(T.kg)}</td></tr></table></div></div>`;
+}
 function viewResumen(T){
   const maxU = Math.max(1, ...Object.values(T.byP).map(b=>b.u));
   const rowsP = sortedCatalog().filter(p => T.byP[p.id]).map(p => { const b=T.byP[p.id];
@@ -664,7 +689,7 @@ function viewResumen(T){
     const ps = Object.entries(R.prods).map(([id,c]) => `${esc(prod(id).corto)} (${c})`).join(' · ') || 'vacío';
     const pct = Math.min(100, Math.round(R.pal/rf.cap*100)), cls = R.pal>rf.cap?'over':(R.pal===rf.cap?'full':'');
     return `<tr><td><b>${esc(rf.nombre)}</b><div class="muted">${ps}</div></td><td>${R.pal}/${rf.cap}<div class="occ ${cls}" style="margin:4px 0 0"><i style="width:${pct}%"></i></div></td><td>${fmt(R.u)}</td><td>${fmt(R.kg)}</td></tr>`; }).join('');
-  return `<div class="cols two">
+  return `${tablaResumen(T)}<div class="cols two">
     <div class="card"><h3>Por producto</h3><div class="scroll"><table>
       <tr><th>Producto</th><th>Pallets</th><th class="hs">Sacos/cajas</th><th>Unidades</th><th>Kg</th></tr>${rowsP}
       <tr class="tot"><td>Total</td><td>${T.pal}</td><td class="hs">${fmt(T.s)}</td><td>${fmt(T.u)}</td><td>${fmt(T.kg)}</td></tr></table></div>
@@ -733,7 +758,7 @@ function viewAjustes(){
       <div class="btns" style="margin-top:14px"><button class="btn pri" data-act="saveRf">Guardar reefers</button></div>
       <p class="muted" style="margin-bottom:0">Espacios libres = capacidad referencial − pallets. Cada reefer admite hasta ${ROWS*COLS} posiciones para cuando entra alguno más acomodando.</p></div>
     </div>
-    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.3</p>`;
+    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.4</p>`;
 }
 
 /* ===================== Hoja: pallet (agregar / editar cantidad) ===================== */
@@ -992,6 +1017,7 @@ const ACT = {
       rows.push([rf.nombre, posShort(i), Math.floor(i/COLS)+1, i%COLS?'Der':'Izq', p.cod, p.nombre, p.esquina||'', x.s, empOf(p), x.u, (x.u*(p.kg||0)), x.nota||'', x.f||'']); }));
     download(`inventario_reefers_${today()}.csv`, toCSV(rows));
   },
+  expXlsx: () => { download(`resumen_reefers_${today()}.xlsx`, resumenXlsx(totals()), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); toast('Excel descargado'); },
   expLog: () => {
     const rows = [['Fecha','Usuario','Accion','Reefer','Posicion','Codigo','Producto','Sacos/Cajas','Unidades','Detalle']];
     histRows().forEach(l => rows.push([l.srv ? l.t : new Date(l.t).toLocaleString('es-PE'), l.usr, l.acc, l.r, l.pos, l.cod, l.prod, l.s, l.u, l.det]));
@@ -1033,7 +1059,59 @@ function toast(msg, action){
 }
 function hideToast(){ const t=$('.toast'); if(t) t.style.display='none'; }
 function toCSV(rows){ return '\ufeff' + rows.map(r => r.map(c => { const s=String(c??''); return /[",;\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }).join(',')).join('\r\n'); }
-function download(name, text, type='text/csv'){ const b=new Blob([text],{type:type+';charset=utf-8'}); const a=document.createElement('a');
+/* ---------- Excel (.xlsx) sin librerías: funciona también sin conexión ---------- */
+function resumenXlsx(T){
+  const x = v => esc(String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,''));
+  const col = n => { let s=''; for(n++; n>0; n=Math.floor((n-1)/26)) s = String.fromCharCode(65+(n-1)%26)+s; return s; };
+  const rows = resumenRows(T), nR = S.reefers.length, H = 4, F = H+1, L = H+rows.length, TT = L+1, cP = 2+nR, last = cP+3;
+  const str = (c,r,v,st) => `<c r="${col(c)}${r}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+  const num = (c,r,v,st,f) => `<c r="${col(c)}${r}" s="${st}">${f?`<f>${f}</f>`:''}<v>${Math.round((+v||0)*1000)/1000}</v></c>`;
+  let d = `<row r="1" ht="22" customHeight="1">${str(0,1,'Resumen de inventario · Reefers Paviferia 2026',1)}</row>`
+    + `<row r="2">${str(0,2,'San Fernando · Generado el '+new Date().toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'})+' · Las columnas de cada reefer están en pallets',2)}</row>`;
+  d += `<row r="${H}" ht="32" customHeight="1">` + ['Código','Producto',...S.reefers.map(r=>r.nombre),'Total pallets','Sacos/cajas','Unidades','Kg aprox.'].map((h,c)=>str(c,H,h,3)).join('') + '</row>';
+  rows.forEach((w,k) => { const r = F+k;
+    d += `<row r="${r}">` + str(0,r,w.p.cod,4) + str(1,r,w.p.nombre,4)
+      + w.r.map((n,c) => n ? num(2+c,r,n,5) : `<c r="${col(2+c)}${r}" s="5"/>`).join('')
+      + num(cP,r,w.pal,8, nR?`SUM(C${r}:${col(cP-1)}${r})`:'') + num(cP+1,r,w.s,5) + num(cP+2,r,w.u,5) + num(cP+3,r,w.kg,6) + '</row>'; });
+  const sum = c => rows.length ? `SUM(${col(c)}${F}:${col(c)}${L})` : '';
+  d += `<row r="${TT}">` + str(0,TT,'TOTAL',7) + str(1,TT,'',7) + T.byR.map((R,c)=>num(2+c,TT,R.pal,8,sum(2+c))).join('')
+    + num(cP,TT,T.pal,8,sum(cP)) + num(cP+1,TT,T.s,8,sum(cP+1)) + num(cP+2,TT,T.u,8,sum(cP+2)) + num(cP+3,TT,T.kg,9,sum(cP+3)) + '</row>';
+  d += `<row r="${TT+2}">${str(0,TT+2,'Kg aproximados: unidades × peso de la presentación (en los rangos se toma el menor: 6-7 kg = 6 kg).',2)}</row>`;
+  const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', O = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006/';
+  const xf = (n,f,fi,b,al) => `<xf numFmtId="${n}" fontId="${f}" fillId="${fi}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${al?` applyAlignment="1">${al}</xf>`:'/>'}`;
+  const ln = ['left','right','top','bottom'].map(s=>`<${s} style="thin"><color rgb="FFD5DCE5"/></${s}>`).join('');
+  return zipStore({
+    '[Content_Types].xml': `${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+    '_rels/.rels': `${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${O}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    'xl/workbook.xml': `${X}<workbook xmlns="${M}" xmlns:r="${O}"><sheets><sheet name="Resumen" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${O}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${O}/styles" Target="styles.xml"/></Relationships>`,
+    'xl/styles.xml': `${X}<styleSheet xmlns="${M}"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.0"/></numFmts>`
+      + `<fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF0C2340"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF6B7789"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>`
+      + `<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0C2340"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF1F5"/></patternFill></fill></fills>`
+      + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${ln}<diagonal/></border></borders>`
+      + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10">`
+      + xf(0,0,0,0)+xf(0,1,0,0)+xf(0,2,0,0)+xf(0,3,2,1,'<alignment horizontal="center" vertical="center" wrapText="1"/>')+xf(49,0,0,1)+xf(3,0,0,1)+xf(164,0,0,1)+xf(0,4,3,1)+xf(3,4,3,1)+xf(164,4,3,1)
+      + `</cellXfs></styleSheet>`,
+    'xl/worksheets/sheet1.xml': `${X}<worksheet xmlns="${M}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${col(last)}${TT+2}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane xSplit="2" ySplit="${H}" topLeftCell="C${F}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>`
+      + `<cols><col min="1" max="1" width="11" customWidth="1"/><col min="2" max="2" width="38" customWidth="1"/>${nR?`<col min="3" max="${2+nR}" width="10" customWidth="1"/>`:''}<col min="${cP+1}" max="${last+1}" width="13" customWidth="1"/></cols>`
+      + `<sheetData>${d}</sheetData><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`
+  });
+}
+/* Empaqueta archivos de texto en un .zip sin comprimir (un .xlsx es un zip) */
+function zipStore(files){
+  const te = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const crc = b => { let c = ~0; for(const v of b){ c ^= v; for(let k=0;k<8;k++) c = c & 1 ? (c>>>1) ^ 0xEDB88320 : c>>>1; } return ~c >>> 0; };
+  const rec = (len, f) => { const u = new Uint8Array(len), v = new DataView(u.buffer); f((o,n)=>v.setUint16(o,n,true), (o,n)=>v.setUint32(o,n,true)); return u; };
+  const D = new Date(), dt = ((D.getFullYear()-1980)<<9)|((D.getMonth()+1)<<5)|D.getDate(), tm = (D.getHours()<<11)|(D.getMinutes()<<5)|(D.getSeconds()>>1);
+  const names = Object.keys(files);
+  names.forEach(n => { const nb = te.encode(n), b = te.encode(files[n]), c = crc(b);
+    const h = rec(30, (s,l) => { l(0,0x04034b50); s(4,20); s(6,0x800); s(10,tm); s(12,dt); l(14,c); l(18,b.length); l(22,b.length); s(26,nb.length); });
+    cen.push(rec(46, (s,l) => { l(0,0x02014b50); s(4,20); s(6,20); s(8,0x800); s(12,tm); s(14,dt); l(16,c); l(20,b.length); l(24,b.length); s(28,nb.length); l(42,off); }), nb);
+    parts.push(h, nb, b); off += 30 + nb.length + b.length; });
+  const size = cen.reduce((a,b)=>a+b.length,0);
+  return new Blob([...parts, ...cen, rec(22, (s,l) => { l(0,0x06054b50); s(8,names.length); s(10,names.length); l(12,size); l(16,off); })]);
+}
+function download(name, text, type='text/csv'){ const b=new Blob([text],{type:/^text|json/.test(type)?type+';charset=utf-8':type}); const a=document.createElement('a');
   a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500); }
 
 /* ===================== Sincronización con Google Sheets (Apps Script) ===================== */
