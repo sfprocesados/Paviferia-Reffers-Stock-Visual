@@ -488,8 +488,12 @@ const upr = p => p.sacos ? p.uds/p.sacos : 0;
 function palSvg(p, w=42){
   const c = esc(p.color || '#999'), h = Math.round(w*34/44), plain = /^#?f{3}(f{3})?$/i.test(p.color||'');   // saco blanco = sin esquina de color
   const base = `<rect x="1" y="30.4" width="42" height="2.2" rx=".6" fill="#b7814a"/><rect x="3" y="32.4" width="6" height="1.6" fill="#8a5a2b"/><rect x="19" y="32.4" width="6" height="1.6" fill="#8a5a2b"/><rect x="35" y="32.4" width="6" height="1.6" fill="#8a5a2b"/>`;
-  if(p.tipo==='tina')      // tina azul con una etiqueta del color del producto
-    return `<svg width="${w}" height="${h}" viewBox="0 0 44 34"><path d="M4.5 7H39.5L37 29.2Q36.8 30.4 35.6 30.4H8.4Q7.2 30.4 7 29.2Z" fill="#2f7fd6" stroke="#1b5599" stroke-width=".9"/><path d="M13 11V27M31 11V27" stroke="#1b5599" stroke-width=".9" opacity=".55"/><rect x="2" y="3.6" width="40" height="4.4" rx="1.6" fill="#4b97e8" stroke="#1b5599" stroke-width=".9"/><rect x="16.5" y="13.5" width="11" height="8" rx="1.2" fill="${c}" stroke="#fff" stroke-width="1.1"/>${base}</svg>`;
+  if(p.tipo==='tina'){     // varias tinas azules apiladas sobre el pallet, con etiqueta del color del producto
+    let m = '';
+    for(let k=0;k<4;k++){ const x = 2+(k%2)*20.4, y = 1.4+Math.floor(k/2)*14.6;
+      m += `<path d="M${x+1.2} ${y+3}H${x+18.4}L${x+17.2} ${y+12.8}Q${x+17} ${y+13.8} ${x+16} ${y+13.8}H${x+3.6}Q${x+2.6} ${y+13.8} ${x+2.4} ${y+12.8}Z" fill="#2f7fd6" stroke="#1b5599" stroke-width=".7"/><rect x="${x}" y="${y}" width="19.6" height="3.4" rx="1.2" fill="#5ba3ee" stroke="#1b5599" stroke-width=".7"/><rect x="${x+6.3}" y="${y+5.6}" width="7" height="5.4" rx=".9" fill="${c}" stroke="#fff" stroke-width=".9"/>`; }
+    return `<svg width="${w}" height="${h}" viewBox="0 0 44 34">${m}${base}</svg>`;
+  }
   if(p.tipo==='mixto' || p.tipo==='defecto'){
     const cs = p.cols && p.cols.length ? p.cols : (p.tipo==='mixto' ? ['#35b3e8','#f2d500','#12a150','#f6871f','#7b3fc4','#d7141a'] : ['#c3cad3']);
     let m = '';
@@ -847,7 +851,7 @@ function viewAjustes(){
       <div class="btns" style="margin-top:14px"><button class="btn pri" data-act="saveRf">Guardar reefers</button></div>
       <p class="muted" style="margin-bottom:0">Espacios libres = capacidad referencial − pallets. Cada reefer admite hasta ${ROWS*COLS} posiciones para cuando entra alguno más acomodando.</p></div>`}
     </div>
-    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.7</p>`;
+    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.8</p>`;
 }
 
 /* ===================== Hoja: pallet (agregar / editar cantidad) ===================== */
@@ -930,9 +934,11 @@ function openMix(r, i, k){
   mixTiles(); mixList();
 }
 const mixU = w => Math.round(w.s*upr(prod(w.p))) + w.su;
+/* En mixtos y defectuosos solo se ofrecen los pavos de peso fijo desde 6 kg (sin rangos como 11-12) y los demás productos */
+const enMixto = p => { const k = classOf(p); return k.c==null || (!k.r && k.c>=6); };
 function mixTiles(){
   const q = $('#mxQ').value.trim().toLowerCase(), M = ui.mx;
-  $('#mxT').innerHTML = sortedCatalog().filter(p => !q || [p.nombre,p.cod,p.corto,p.desc].join(' ').toLowerCase().includes(q)).map(p => {
+  $('#mxT').innerHTML = sortedCatalog().filter(p => enMixto(p) && (!q || [p.nombre,p.cod,p.corto,p.desc].join(' ').toLowerCase().includes(q))).map(p => {
     const u = M.rows.filter(w => w.p===p.id).reduce((a,w) => a+mixU(w), 0);
     return `<button type="button" class="${classOf(p).r?'rg':''}${u?' on':''}" data-act="mixAdd" data-id="${esc(p.id)}" title="${esc(p.nombre)}">${palSvg(p,34)}<b>${esc(p.corto||p.nombre)}</b><small>${esc(p.cod||'')}</small>${u?`<em>${fmt(u)} u</em>`:''}</button>`; }).join('') || '<p class="muted">Sin resultados.</p>';
 }
