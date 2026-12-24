@@ -274,8 +274,13 @@ body.fit-tile .slot.full.def{background:repeating-linear-gradient(45deg,#d62839 
 .mxr{display:grid;grid-template-columns:minmax(0,1fr) auto auto 34px;gap:6px;align-items:end;padding:8px 0;border-bottom:1px solid var(--line2)}
 .mxr .nm3{align-self:center;font-size:13.5px;font-weight:600;line-height:1.2}
 .mxr .nm3 select{display:block;margin-top:3px;font-size:12.5px;border:1px solid var(--line);border-radius:7px;padding:3px 4px;background:#fff;max-width:100%}
-.mxr label{margin:0;font-size:10.5px;text-align:center}
-.mxr label input{width:62px;margin-top:2px;padding:7px 4px;text-align:center;font-weight:700}
+.mxq{text-align:center;font-size:10.5px;font-weight:600;color:var(--mut)}
+.mxs{display:flex;margin-top:2px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.mxs button{border:0;background:#eef1f5;color:var(--navy);width:42px;height:42px;font-size:22px;font-weight:700;line-height:1;padding:0;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mxs button:active{background:#cfdcf0}
+.mxs input{width:48px;color:#142033;border:0;border-radius:0;margin:0;padding:0 2px;height:42px;text-align:center;font-weight:700;font-size:16px;background:#fff;-moz-appearance:textfield;appearance:textfield}
+.mxs input::-webkit-inner-spin-button,.mxs input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+@media (max-width:520px){.mxr{grid-template-columns:1fr 1fr 34px}.mxr .nm3{grid-column:1/3;grid-row:1}.mxr .x{grid-column:3;grid-row:1}.mxs button{flex:1 1 42px;width:auto}}
 .mxr .x{border:0;background:none;color:var(--red);font-size:20px;height:38px}
 .mxtot{display:flex;justify-content:space-between;font-weight:700;padding:10px 0 0}
 .itl{margin:10px 0 0;padding:0;list-style:none;font-size:14px}.itl li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line2)}
@@ -576,7 +581,7 @@ function rebase(server, v){
 }
 /* Solo los administradores modifican. Quién lo es lo decide el servidor (lista ADMINS del Apps Script) */
 const SOLO_VER = 'Solo los administradores pueden hacer cambios';
-const EDIT = new Set(['undo','addSave','editSave','retire','editProd','pColor','pTipo','saveProd','delProd','saveRf','restore','reset','tipoPal','mixAdd','mixModo','mixMot','mixDel','mixSave']);
+const EDIT = new Set(['undo','addSave','editSave','retire','editProd','pColor','pTipo','saveProd','delProd','saveRf','restore','reset','tipoPal','mixAdd','mixModo','mixMot','mixDel','mixStep','mixSave']);
 function commit(logs){
   if(!CFG.admin){ S = JSON.parse(SNAP); render(); toast(SOLO_VER); return; }
   logs = logs || [];
@@ -851,7 +856,7 @@ function viewAjustes(){
       <div class="btns" style="margin-top:14px"><button class="btn pri" data-act="saveRf">Guardar reefers</button></div>
       <p class="muted" style="margin-bottom:0">Espacios libres = capacidad referencial − pallets. Cada reefer admite hasta ${ROWS*COLS} posiciones para cuando entra alguno más acomodando.</p></div>`}
     </div>
-    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.8</p>`;
+    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v2.9</p>`;
 }
 
 /* ===================== Hoja: pallet (agregar / editar cantidad) ===================== */
@@ -942,12 +947,28 @@ function mixTiles(){
     const u = M.rows.filter(w => w.p===p.id).reduce((a,w) => a+mixU(w), 0);
     return `<button type="button" class="${classOf(p).r?'rg':''}${u?' on':''}" data-act="mixAdd" data-id="${esc(p.id)}" title="${esc(p.nombre)}">${palSvg(p,34)}<b>${esc(p.corto||p.nombre)}</b><small>${esc(p.cod||'')}</small>${u?`<em>${fmt(u)} u</em>`:''}</button>`; }).join('') || '<p class="muted">Sin resultados.</p>';
 }
+const mixStepper = (n, c, name, v) => `<div class="mxq">${name}<div class="mxs"><button type="button" data-act="mixStep" data-w="${n}" data-c="${c}" data-d="-1" aria-label="Quitar 1: ${name}">−</button><input data-w="${n}" data-c="${c}" type="number" inputmode="numeric" min="0" value="${v||''}" placeholder="0" aria-label="${name}"><button type="button" data-act="mixStep" data-w="${n}" data-c="${c}" data-d="1" aria-label="Agregar 1: ${name}">+</button></div></div>`;
+function mixStep(b, d){
+  const w = ui.mx && ui.mx.rows[+b.dataset.w], c = b.dataset.c; if(!w) return;
+  w[c] = Math.max(0, w[c] + d);
+  b.parentElement.querySelector('input').value = w[c] || '';
+  const sc = $('#mxT').scrollTop; mixTiles(); $('#mxT').scrollTop = sc; mixTot();
+}
+/* Mantener presionado − o +: repite, y acelera después de un momento */
+const HOLD = {t:null, n:0};
+const holdEnd = () => { clearTimeout(HOLD.t); HOLD.t = null; };
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-act=mixStep]'); holdEnd(); HOLD.n = 0; if(!b || e.button) return;
+  const rep = () => { if(!b.isConnected || !CFG.admin) return holdEnd(); HOLD.n++; mixStep(b, +b.dataset.d); HOLD.t = setTimeout(rep, HOLD.n>12 ? 45 : 110); };
+  HOLD.t = setTimeout(rep, 420);
+});
+['pointerup','pointercancel','blur'].forEach(v => window.addEventListener(v, holdEnd));
+document.addEventListener('contextmenu', e => { if(e.target.closest('[data-act=mixStep]')) e.preventDefault(); });
 function mixList(){
   const M = ui.mx, def = M.k==='_DEF';
   $('#mxL').innerHTML = M.rows.length ? M.rows.map((w,n) => { const p = prod(w.p), e = EMP[p.tipo]||EMP.saco;
     return `<div class="mxr"><div class="nm3">${esc(p.nombre)}${def ? `<select data-w="${n}" aria-label="Motivo">${[...new Set([...MOTIVOS, w.mot])].filter(Boolean).map(m => `<option${m===w.mot?' selected':''}>${esc(m)}</option>`).join('')}</select>` : ''}</div>
-      <label>${e[2]}<input data-w="${n}" data-c="s" type="number" inputmode="numeric" min="0" value="${w.s||''}" placeholder="0"></label>
-      <label>Unid.<input data-w="${n}" data-c="su" type="number" inputmode="numeric" min="0" value="${w.su||''}" placeholder="0"></label>
+      ${mixStepper(n, 's', e[2], w.s)}${mixStepper(n, 'su', 'Unidades', w.su)}
       <button type="button" class="x" data-act="mixDel" data-w="${n}" aria-label="Quitar">×</button></div>`; }).join('')
     : '<p class="muted" style="margin:0">Toca los productos de arriba para agregarlos. Cada toque suma 1.</p>';
   mixTot();
@@ -1140,6 +1161,7 @@ const ACT = {
   mixAdd: el => mixAdd(el.dataset.id),
   mixModo: el => { ui.mx.modo = ui.mxModo = el.dataset.m; document.querySelectorAll('#mxModo button').forEach(b => b.classList.toggle('on', b===el)); },
   mixMot: el => { ui.mx.mot = el.dataset.m; document.querySelectorAll('#mxMot button').forEach(b => b.classList.toggle('on', b===el)); },
+  mixStep: el => { if(HOLD.n){ HOLD.n = 0; return; } mixStep(el, +el.dataset.d); },     // si se mantuvo presionado ya sumó
   mixDel: el => { ui.mx.rows.splice(+el.dataset.w, 1); mixTiles(); mixList(); },
   mixSave: el => {
     const r=+el.dataset.r, i=+el.dataset.i; if(stale(r,i)) return;
