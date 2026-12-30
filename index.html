@@ -142,6 +142,15 @@ body.z-a .slot .lt,body.z-s .slot .lt,body.fit-xs .slot .lt,body.fit-nolb .slot 
 .lots{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .lots button{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;color:var(--ink2)}
 .kgbox.hidden{display:none}
+.lrow{border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;margin-top:10px;background:#fbfcfe}
+.lrow .lh{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13.5px}
+.lrow .lh button{border:0;background:none;color:var(--red);font-size:20px;line-height:1;padding:2px 6px}
+.lrow .lf{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-top:4px}
+.lrow label{margin-top:6px}
+.lrow .mxq{text-align:left;font-size:13px;margin-top:6px}
+.lrow .mxs{margin-top:5px}.lrow .mxs button{flex:0 0 46px;height:46px}.lrow .mxs input{flex:1 1 40px;width:40px;height:46px;font-size:17px}
+.lrow .kgbox{margin-top:10px}
+.ltot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:700;margin-top:12px}
 .kgbox{background:#fff7e8;border:1px solid #f1d9ae;border-radius:12px;padding:2px 12px 10px;margin-top:12px}
 .falta{color:#9a5c00;font-weight:600}
 .dscroll{max-height:560px;overflow:auto;-webkit-overflow-scrolling:touch}
@@ -492,15 +501,17 @@ const ESP = {
 };
 const MOTIVOS = ['Bolsa rota','Saco/caja roto','Golpeado','Descongelado','Sin etiqueta','Otro'];
 const esMix = x => !!(x && ESP[x.p]);
-const itemsOf = x => esMix(x) ? (x.items||[]) : [{p:x.p, s:+x.s||0, su:0, u:+x.u||0, lote:x.lote, kgr:x.kgr}];
+/* Un producto con varios lotes guarda lotes:[{lote, s, u, kgr}]; s y u del pallet son la suma */
+const itemsOf = x => esMix(x) ? (x.items||[]) : x.lotes ? x.lotes.map(l => ({p:x.p, s:+l.s||0, su:0, u:+l.u||0, lote:l.lote, kgr:l.kgr})) : [{p:x.p, s:+x.s||0, su:0, u:+x.u||0, lote:x.lote, kgr:x.kgr}];
+const lotesDe = x => [...new Set(itemsOf(x).map(it=>it.lote).filter(Boolean))];
 /* Kg reales del pallet si se registraron (pavos por rango); si no, el teórico de la presentación */
 const kgIt = it => +it.kgr>0 ? +it.kgr : (+it.u||0)*(+prod(it.p).kg||0);
 const faltaKg = it => classOf(prod(it.p)).r && !(+it.kgr>0);
-const extraTxt = x => [x.lote ? 'Lote '+x.lote : '', +x.kgr>0 ? fmt(x.kgr)+' kg' : ''].filter(Boolean).join(' · ');
+const extraTxt = x => x.lotes ? 'Lotes: '+itemsOf(x).map(it => `${it.lote||'sin lote'} = ${cant(it)} / ${fmt(it.u)} u${+it.kgr>0?' / '+fmt(it.kgr)+' kg':''}`).join(', ') : [x.lote ? 'Lote '+x.lote : '', +x.kgr>0 ? fmt(x.kgr)+' kg' : ''].filter(Boolean).join(' · ');
 const limpioLote = v => String(v||'').trim().toUpperCase().slice(0,20);
-const sinVacios = x => { ['lote','kgr'].forEach(k => { if(!x[k]) delete x[k]; }); return x; };
+const sinVacios = x => { ['lote','kgr','lotes'].forEach(k => { if(!x[k]) delete x[k]; }); return x; };
 /* Lotes usados, del ingreso más reciente al más antiguo */
-const lotesUsados = () => [...new Set(S.reefers.flatMap(r=>r.slots).filter(Boolean).sort((a,b)=>String(b.f||'').localeCompare(String(a.f||''))).flatMap(x => esMix(x) ? itemsOf(x).map(i=>i.lote) : [x.lote]).filter(Boolean))];
+const lotesUsados = () => [...new Set(S.reefers.flatMap(r=>r.slots).filter(Boolean).sort((a,b)=>String(b.f||'').localeCompare(String(a.f||''))).flatMap(lotesDe))];
 const usa = (x, id) => !!x && (x.p===id || (esMix(x) && itemsOf(x).some(it => it.p===id)));
 const cant = it => { const e = EMP[prod(it.p).tipo] || EMP.saco; return [it.s ? `${fmt(it.s)} ${it.s===1?e[1]:e[0]}` : '', it.su ? `${fmt(it.su)} u` : ''].filter(Boolean).join(' + ') || '0'; };
 const descItems = x => itemsOf(x).map(it => `${prod(it.p).nombre}: ${cant(it)}${it.lote?' [Lote '+it.lote+']':''}${it.mot?' ('+it.mot+')':''}`).join(' · ');
@@ -603,7 +614,7 @@ function rebase(server, v){
 }
 /* Solo los administradores modifican. Quién lo es lo decide el servidor (lista ADMINS del Apps Script) */
 const SOLO_VER = 'Solo los administradores pueden hacer cambios';
-const EDIT = new Set(['undo','addSave','editSave','retire','editProd','pColor','pTipo','saveProd','delProd','saveRf','restore','reset','tipoPal','mixAdd','mixModo','mixMot','mixDel','mixLote','mixStep','mixSave']);
+const EDIT = new Set(['undo','addSave','editSave','retire','editProd','pColor','pTipo','saveProd','delProd','saveRf','restore','reset','tipoPal','mixAdd','mixModo','mixMot','mixDel','mixLote','mixStep','lotStep','lotAdd','lotDel','lotPick','mixSave']);
 function commit(logs){
   if(!CFG.admin){ S = JSON.parse(SNAP); render(); toast(SOLO_VER); return; }
   logs = logs || [];
@@ -631,8 +642,8 @@ function totals(){
       itemsOf(x).forEach(it => { const iu = +it.u||0, is = +it.s||0, k = kgIt(it);
         if(bad){ def.s += is; def.u += iu; def.kg += k; return; }
         const b = byP[it.p] || (byP[it.p] = {pal:0, con:0, s:0, u:0, kg:0, mixU:0});
-        if(!mx) b.pal++; else { b.mixU += iu; mix.u += iu; }
-        if(!visto.has(it.p)){ visto.add(it.p); b.con++; R.con[it.p] = (R.con[it.p]||0)+1; }
+        if(mx){ b.mixU += iu; mix.u += iu; }
+        if(!visto.has(it.p)){ if(!mx) b.pal++; visto.add(it.p); b.con++; R.con[it.p] = (R.con[it.p]||0)+1; }
         b.s += is; b.u += iu; b.kg += k; R.u += iu; R.kg += k; s += is; u += iu; kg += k;
       });
     });
@@ -733,7 +744,7 @@ function slotHTML(ri, i, x){
   const partial = p.sacos && x.s < p.sacos;
   const lb = partial ? `<span class="lb pt">${x.s}/${p.sacos}</span>` : `<span class="lb${mx?(x.p==='_DEF'?' dfl':' mxl'):''}">${esc(p.corto)}</span>`;
   const tile = /^#?f{3}(f{3})?$/i.test(p.color||'') ? '#dfe5ec' : (p.tipo==='caja' ? '#d9b98a' : p.tipo==='tina' ? '#2f7fd6' : p.color);
-  return `<button class="slot full${dim}${partial?' part':''}${mx?(x.p==='_DEF'?' def':' mix'):''}" style="--pc:${esc(tile)}" data-act="slot" data-r="${ri}" data-i="${i}" title="${mx ? esc(p.nombre+' · '+descItems(x)) : `${esc(p.nombre)} · ${x.s} ${empOf(p)} · ${fmt(x.u)} u${extraTxt(x)?' · '+esc(extraTxt(x)):''}`}">${palSvg(palOf(x))}${lb}${x.lote?`<span class="lt">${esc(x.lote)}</span>`:''}${x.nota?'<span class="nt"></span>':''}</button>`;
+  return `<button class="slot full${dim}${partial?' part':''}${mx?(x.p==='_DEF'?' def':' mix'):''}" style="--pc:${esc(tile)}" data-act="slot" data-r="${ri}" data-i="${i}" title="${mx ? esc(p.nombre+' · '+descItems(x)) : `${esc(p.nombre)} · ${x.s} ${empOf(p)} · ${fmt(x.u)} u${extraTxt(x)?' · '+esc(extraTxt(x)):''}`}">${palSvg(palOf(x))}${lb}${(ls => !mx && ls.length ? `<span class="lt">${esc(ls[0])}${ls.length>1?' +'+(ls.length-1):''}</span>` : '')(lotesDe(x))}${x.nota?'<span class="nt"></span>':''}</button>`;
 }
 
 function viewMapa(T){
@@ -779,7 +790,7 @@ function mixRows(){
   S.reefers.forEach(rf => rf.slots.forEach((x,i) => { if(esMix(x)) itemsOf(x).forEach((it,k) => out.push({rf, i, x, it, k, p:prod(it.p), bad:x.p==='_DEF'})); }));
   return out;
 }
-/* Detalle de cada pallet con su lote: una fila por pallet (en mixtos, una por producto). Lo defectuoso va en su propia tabla */
+/* Detalle de cada pallet con su lote: una fila por lote (en mixtos, por producto y lote). Lo defectuoso va en su propia tabla */
 function detRows(f){
   const out = [], ord = {}; sortedCatalog().forEach((p,k) => { ord[p.id] = k; });
   S.reefers.forEach(rf => rf.slots.forEach((x,i) => { if(!x || x.p==='_DEF') return;
@@ -896,7 +907,7 @@ function viewAjustes(){
       <div class="btns" style="margin-top:14px"><button class="btn pri" data-act="saveRf">Guardar reefers</button></div>
       <p class="muted" style="margin-bottom:0">Espacios libres = capacidad referencial − pallets. Cada reefer admite hasta ${ROWS*COLS} posiciones para cuando entra alguno más acomodando.</p></div>`}
     </div>
-    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v3.0</p>`;
+    <p class="muted" style="text-align:center;margin-top:16px">Reefers Paviferia 2026 · San Fernando · v3.1</p>`;
 }
 
 /* ===================== Hoja: pallet (agregar / editar cantidad) ===================== */
@@ -943,10 +954,11 @@ function verPallet(r, i){
   }
   const p = prod(x.p), e = empOf(p);
   openSheet(`<h3>${esc(p.nombre)}</h3><div class="muted">${esc(rf.nombre)} · ${posLong(i)}</div>
-    <div class="big"><div class="pic">${palSvg(p,58)}</div><div style="font-size:14px"><b>${fmt(x.s)} ${e} · ${fmt(x.u)} u</b>${kgIt(itemsOf(x)[0])?` · ${fmt(kgIt(itemsOf(x)[0]))} kg${+x.kgr>0?' reales':''}`:''}
-      <br>Lote juliano: <b>${esc(x.lote||'—')}</b>${faltaKg(itemsOf(x)[0])?'<br><span class="falta">Falta registrar sus kg reales</span>':''}
+    <div class="big"><div class="pic">${palSvg(p,58)}</div><div style="font-size:14px"><b>${fmt(x.s)} ${e} · ${fmt(x.u)} u</b>${(k => k ? ` · ${fmt(k)} kg${itemsOf(x).every(it=>+it.kgr>0)?' reales':''}` : '')(itemsOf(x).reduce((a,it)=>a+kgIt(it),0))}
+      <br>${x.lotes ? `<b>${x.lotes.length} lotes julianos</b>` : `Lote juliano: <b>${esc(x.lote||'—')}</b>`}${itemsOf(x).some(faltaKg)?'<br><span class="falta">Falta registrar sus kg reales</span>':''}
       ${p.cod?'<br>Código '+esc(p.cod):''}${p.esquina&&p.tipo==='saco'?' · esquina '+esc(p.esquina):''}<br>Completo: ${fmt(p.sacos)} ${e} = ${fmt(p.uds)} u
       ${x.nota?'<br>Nota: '+esc(x.nota):''}<br>Ingreso: ${esc(x.f||'—')}</div></div>
+    ${x.lotes ? `<ul class="itl">${itemsOf(x).map(it => `<li><span>Lote <b>${esc(it.lote||'sin lote')}</b></span><span>${esc(cant(it))} · ${fmt(it.u)} u · ${fmt(kgIt(it))} kg</span></li>`).join('')}</ul>` : ''}
     <div class="actions"><button class="btn wide" data-act="closeSheet">Cerrar</button></div>`, false);
 }
 const tipoSeg = (r, i, on, x) => `<div class="tseg">${[['uno','Un producto'],['_MIX','Mixto'],['_DEF','Defectuosos']].filter(([k]) => k!=='uno' || !esMix(x)).map(([k,n]) => `<button type="button" class="${k===on?'on':''}" data-act="tipoPal" data-k="${k}" data-r="${r}" data-i="${i}">${n}</button>`).join('')}</div>`;
@@ -1000,12 +1012,12 @@ function mixStep(b, d){
 const HOLD = {t:null, n:0};
 const holdEnd = () => { clearTimeout(HOLD.t); HOLD.t = null; };
 document.addEventListener('pointerdown', e => {
-  const b = e.target.closest('[data-act=mixStep]'); holdEnd(); HOLD.n = 0; if(!b || e.button) return;
-  const rep = () => { if(!b.isConnected || !CFG.admin) return holdEnd(); HOLD.n++; mixStep(b, +b.dataset.d); HOLD.t = setTimeout(rep, HOLD.n>12 ? 45 : 110); };
+  const b = e.target.closest('[data-act=mixStep],[data-act=lotStep]'); holdEnd(); HOLD.n = 0; if(!b || e.button) return;
+  const rep = () => { if(!b.isConnected || !CFG.admin) return holdEnd(); HOLD.n++; (b.dataset.act==='lotStep' ? lotStep : mixStep)(b, +b.dataset.d); HOLD.t = setTimeout(rep, HOLD.n>12 ? 45 : 110); };
   HOLD.t = setTimeout(rep, 420);
 });
 ['pointerup','pointercancel','blur'].forEach(v => window.addEventListener(v, holdEnd));
-document.addEventListener('contextmenu', e => { if(e.target.closest('[data-act=mixStep]')) e.preventDefault(); });
+document.addEventListener('contextmenu', e => { if(e.target.closest('[data-act=mixStep],[data-act=lotStep]')) e.preventDefault(); });
 function mixList(){
   const M = ui.mx, def = M.k==='_DEF';
   $('#mxL').innerHTML = M.rows.length ? M.rows.map((w,n) => { const p = prod(w.p), e = EMP[p.tipo]||EMP.saco;
@@ -1035,19 +1047,18 @@ function openUno(r, i){
   const rf = S.reefers[r], x = rf.slots[i], add = !x; ui.ref = clone(x);
   const pid = x ? x.p : (ui.lastP && S.catalog.some(p=>p.id===ui.lastP) ? ui.lastP : (S.catalog[0]||{}).id);
   if(!pid){ toast('Primero crea un producto en Catálogo'); return; }
-  const opts = prodOptions(pid);
   const free = freeAfter(r,i).length;
+  /* filas: un lote por fila. ku = kg por unidad ya registrado, para ajustar en proporción si cambian las unidades */
+  const U = ui.un = {add, act:0, rows: x ? itemsOf(x).map(it => ({lote:it.lote||'', s:it.s, u:it.u, k:+it.kgr||'', ku:+it.kgr>0 && it.u ? it.kgr/it.u : 0, u0:it.u}))
+                                       : [{lote:'', s:prod(pid).sacos, u:prod(pid).uds, k:'', ku:0}]};
   openSheet(`<h3>${add?'Agregar pallet':'Editar pallet'} · ${esc(rf.nombre)}</h3>
     <div class="muted">${posLong(i)}</div>${tipoSeg(r, i, 'uno', x)}
     <div class="big"><div class="pic" id="fPic"></div><div id="fInfo" style="font-size:13px"></div></div>
-    <label>Producto<select id="fP">${opts}</select></label>
-    <label><span id="fEmp">Sacos</span> en el pallet<div class="step"><button type="button" data-st="-1">−</button><input id="fS" type="number" inputmode="numeric" min="0"><button type="button" data-st="1">+</button></div></label>
-    <div class="row2"><label>Unidades<input id="fU" type="number" inputmode="numeric" min="0"></label>
-      <div style="align-self:end"><button class="link" id="fFull" type="button">Pallet completo</button></div></div>
-    ${add ? `<label>Cantidad de pallets (llena los ${free} espacios libres desde aquí hacia la puerta)<input id="fN" type="number" inputmode="numeric" min="1" max="${free}" value="1"></label>` : ''}
-    <label>Lote juliano<input id="fL" inputmode="tel" maxlength="20" autocomplete="off" value="${esc(x&&x.lote||'')}" placeholder="Ej. 364"></label>
-    ${(ls => ls.length ? `<div class="lots">${ls.map(l => `<button type="button" data-lote="${esc(l)}">${esc(l)}</button>`).join('')}</div>` : '')(lotesUsados().slice(0,6))}
-    <div class="kgbox hidden" id="fKgW"><label>${add?'Kg reales de cada pallet':'Kg reales del pallet'}<input id="fK" type="number" inputmode="decimal" min="0" step="0.1" value="${x&&x.kgr||''}"></label><div class="muted" id="fKgI" style="margin-top:6px"></div></div>
+    <label>Producto<select id="fP">${prodOptions(pid)}</select></label>
+    <div id="fRows"></div>
+    <div class="btns" style="margin-top:10px"><button type="button" class="btn sm" data-act="lotAdd">+ Agregar otro lote</button><button class="link" id="fFull" type="button">Completar pallet</button></div>
+    <div class="ltot" id="fTot"></div>
+    ${add ? `<label>Cantidad de pallets iguales (llena los ${free} espacios libres desde aquí hacia la puerta)<input id="fN" type="number" inputmode="numeric" min="1" max="${free}" value="1"></label>` : ''}
     <label>Nota (opcional)<input id="fNota" maxlength="80" value="${esc(x?x.nota:'')}"></label>
     ${x ? `<div class="muted" style="margin-top:6px">Ingreso: ${esc(x.f||'—')}</div>` : ''}
     <div class="actions">
@@ -1055,35 +1066,63 @@ function openUno(r, i){
             : `<button class="btn pri wide" data-act="editSave" data-r="${r}" data-i="${i}">Guardar cambios</button>
                <button class="btn red wide" data-act="retire" data-r="${r}" data-i="${i}">Retirar pallet (despacho)</button>`}
       <button class="btn wide" data-act="closeSheet">Cancelar</button></div>`);
-  const fP=$('#fP'), fS=$('#fS'), fU=$('#fU');
-  const refresh = () => { const p=prod(fP.value), e=empOf(p), k=classOf(p);
+  const fP=$('#fP'), box=$('#fRows');
+  const info = () => { const p=prod(fP.value), e=empOf(p), k=classOf(p);
     $('#fPic').innerHTML = palSvg(p,58);
-    $('#fEmp').textContent = (EMP[p.tipo]||EMP.saco)[2];
     fP.classList.toggle('rg', k.r);
     $('#fInfo').innerHTML = `<b>${esc(p.nombre)}</b>${k.r?`<span class="rgtag">por rango: registra sus kg</span>`:''}${p.cod?'<br>Código '+esc(p.cod):''}${p.esquina&&p.tipo==='saco'?' · esquina '+esc(p.esquina):''}<br>Completo: <b>${p.sacos} ${e} = ${p.uds} u</b> (${fmt(upr(p))} u por ${(EMP[p.tipo]||EMP.saco)[1]})${p.pesoNeto?'<br>Peso neto prom.: '+fmt(p.pesoNeto)+' kg/pallet':''}`; };
-  const fK=$('#fK'); let tocado = false;      // al editar, si cambian las unidades los kg se ajustan en proporción
-  const kgInfo = () => { const p=prod(fP.value), k=classOf(p); $('#fKgW').classList.toggle('hidden', !k.r); if(!k.r) return;
-    const u=+fU.value||0, v=+fK.value||0; fK.placeholder = p.pesoNeto ? 'Prom. '+p.pesoNeto : '';
-    $('#fKgI').innerHTML = v>0 && u>0 ? `Promedio: <b>${fmt(v/u)} kg</b> por unidad${x && x.kgr && !tocado && u!==x.u ? '. Ajustado en proporción; corrígelo si lo pesaste.' : ''}` : `<span class="falta">Sin este dato se calcula con ${k.c} kg por unidad.</span>`; };
-  const kgProp = () => { if(x && x.kgr && x.u && !tocado && fP.value===x.p) fK.value = Math.round(x.kgr/x.u*(+fU.value||0)*10)/10 || ''; kgInfo(); };
-  const calcU = () => { const p=prod(fP.value); if(fS.value!=='') fU.value = Math.round((+fS.value)*upr(p)); kgProp(); };
-  const setFull = () => { const p=prod(fP.value); fS.value=p.sacos; fU.value=p.uds; kgProp(); };
-  fK.oninput = () => { tocado = true; kgInfo(); };
-  fU.oninput = kgProp;
-  $('#sheet').querySelectorAll('[data-lote]').forEach(b => b.onclick = () => { $('#fL').value = b.dataset.lote; });
-  if(x){ fS.value=x.s; fU.value=x.u; } else setFull();
-  refresh(); kgInfo();
-  fP.onchange = () => { refresh(); if(!x || fP.value!==x.p) fK.value = ''; else fK.value = x.kgr||''; tocado = false; setFull(); };
-  fS.oninput = calcU;
-  $('#fFull').onclick = setFull;
-  $('#sheet').querySelectorAll('[data-st]').forEach(b => b.onclick = () => { fS.value = Math.max(0, (Math.round(+fS.value)||0) + (+b.dataset.st)); calcU(); });
+  fP.onchange = () => { const p=prod(fP.value); info();       // otro producto: vuelve a un pallet completo y conserva el primer lote
+    U.rows = [{lote:U.rows[0].lote, s:p.sacos, u:p.uds, k:'', ku:0}]; U.act = 0; lotList(); };
+  box.oninput = e => { const w = U.rows[+e.target.dataset.w], c = e.target.dataset.c; if(!w) return;
+    if(c==='lote') w.lote = e.target.value;
+    else if(c==='k'){ w.k = +e.target.value||''; w.ku = 0; }
+    else { w[c] = Math.max(0, Math.round(+e.target.value)||0); if(c==='s') w.u = Math.round(w.s*upr(prod(fP.value))); lotSync(+e.target.dataset.w, e.target); }
+    lotTot(); };
+  box.onfocusin = e => { const n = e.target.dataset.w; if(n!=null) U.act = +n; if(e.target.type==='number') e.target.select(); };
+  $('#fFull').onclick = () => { const p=prod(fP.value), n = U.rows.length-1, w = U.rows[n], otros = U.rows.slice(0,n).reduce((a,b)=>a+b.s,0);
+    w.s = Math.max(0, p.sacos-otros); w.u = n ? Math.round(w.s*upr(p)) : p.uds; lotSync(n); lotTot(); };
+  info(); lotList();
+}
+/* Filas de lotes del formulario de un producto */
+function lotList(){
+  const U = ui.un, p = prod($('#fP').value), k = classOf(p), e = (EMP[p.tipo]||EMP.saco)[2], var1 = U.rows.length===1, ls = lotesUsados().slice(0,6);
+  $('#fRows').innerHTML = U.rows.map((w,n) => `<div class="lrow">
+      ${var1 ? '' : `<div class="lh"><span>Lote ${n+1}</span><button type="button" data-act="lotDel" data-w="${n}" aria-label="Quitar lote ${n+1}">×</button></div>`}
+      <label>Lote juliano<input data-w="${n}" data-c="lote" inputmode="tel" maxlength="20" autocomplete="off" value="${esc(w.lote)}" placeholder="Ej. 364"></label>
+      ${ls.length ? `<div class="lots">${ls.map(l => `<button type="button" data-act="lotPick" data-w="${n}" data-l="${esc(l)}">${esc(l)}</button>`).join('')}</div>` : ''}
+      <div class="lf"><div class="mxq">${e}<div class="mxs"><button type="button" data-act="lotStep" data-w="${n}" data-d="-1" aria-label="Quitar 1">−</button><input data-w="${n}" data-c="s" type="number" inputmode="numeric" min="0" value="${w.s}" aria-label="${e}"><button type="button" data-act="lotStep" data-w="${n}" data-d="1" aria-label="Agregar 1">+</button></div></div>
+        <label>Unidades<input data-w="${n}" data-c="u" type="number" inputmode="numeric" min="0" value="${w.u}"></label></div>
+      ${k.r ? `<div class="kgbox"><label>${var1 ? (U.add?'Kg reales de cada pallet':'Kg reales del pallet') : 'Kg reales de este lote'}<input data-w="${n}" data-c="k" type="number" inputmode="decimal" min="0" step="0.1" value="${w.k}" placeholder="${var1&&p.pesoNeto?'Prom. '+p.pesoNeto:''}"></label><div class="muted" data-kgi="${n}" style="margin-top:6px"></div></div>` : ''}
+    </div>`).join('');
+  lotTot();
+}
+/* Refleja sacos, unidades y kg de una fila sin redibujar (para no perder el foco) */
+function lotSync(n, from){
+  const w = ui.un.rows[n]; if(w.ku) w.k = Math.round(w.ku*w.u*10)/10 || '';
+  document.querySelectorAll(`#fRows input[data-w="${n}"]`).forEach(el => { const c = el.dataset.c; if(el!==from && c!=='lote') el.value = w[c]; });
+}
+function lotTot(){
+  const U = ui.un, p = prod($('#fP').value), k = classOf(p), s = U.rows.reduce((a,w)=>a+w.s,0), u = U.rows.reduce((a,w)=>a+w.u,0), kg = U.rows.reduce((a,w)=>a+(+w.k||0),0);
+  $('#fTot').innerHTML = U.rows.length>1 || s>p.sacos ? `<span>${U.rows.length>1?`Total: ${fmt(s)} ${empOf(p)} · ${fmt(u)} u${k.r&&kg?` · ${fmt(kg)} kg`:''}`:''}</span>${s>p.sacos ? `<span class="falta">Supera el pallet completo (${p.sacos} ${empOf(p)})</span>` : s<p.sacos ? `<span class="muted">Faltan ${p.sacos-s} para completar</span>` : '<span style="color:var(--green,#12a150)">Pallet completo</span>'}` : '';
+  if(k.r) U.rows.forEach((w,n) => { const el = document.querySelector(`[data-kgi="${n}"]`); if(el) el.innerHTML = +w.k>0 && w.u>0 ? `Promedio: <b>${fmt(w.k/w.u)} kg</b> por unidad${w.ku && w.u!==w.u0 ? '. Ajustado en proporción; corrígelo si lo pesaste.' : ''}` : `<span class="falta">Sin este dato se calcula con ${k.c} kg por unidad.</span>`; });
+}
+function lotStep(b, d){
+  const n = +b.dataset.w, w = ui.un && ui.un.rows[n]; if(!w) return;
+  w.s = Math.max(0, w.s+d); w.u = Math.round(w.s*upr(prod($('#fP').value))); ui.un.act = n; lotSync(n); lotTot();
 }
 function readPalletForm(){
-  const p = $('#fP').value, s = Math.round(+$('#fS').value), u = Math.round(+$('#fU').value);
-  if(!isFinite(s) || !isFinite(u) || s<0 || u<0){ toast('Revisa sacos y unidades'); return null; }
-  const k = classOf(prod(p)), kgr = k.r ? Math.round((+$('#fK').value||0)*10)/10 : 0;
-  if(kgr>0 && u>0 && (kgr/u < k.c*.85 || kgr/u > (k.c+1)*1.15) && !confirm(`${fmt(kgr)} kg entre ${u} unidades da ${fmt(kgr/u)} kg por unidad, y el producto es ${prod(p).nombre}. ¿Guardar así?`)) return null;
-  return {p, s, u, nota:$('#fNota').value.trim(), lote:limpioLote($('#fL').value), kgr};
+  const p = $('#fP').value, k = classOf(prod(p)), by = new Map();
+  for(const w of ui.un.rows){
+    if(!(w.s>0 || w.u>0)) continue;
+    const kgr = k.r ? Math.round((+w.k||0)*10)/10 : 0, l = limpioLote(w.lote);
+    if(kgr>0 && w.u>0 && (kgr/w.u < k.c*.85 || kgr/w.u > (k.c+1)*1.15) && !confirm(`${l?'Lote '+l+': ':''}${fmt(kgr)} kg entre ${w.u} unidades da ${fmt(kgr/w.u)} kg por unidad, y el producto es ${prod(p).nombre}. ¿Guardar así?`)) return null;
+    const a = by.get(l) || {lote:l, s:0, u:0, kgr:0, sinKg:false};       // el mismo lote escrito dos veces se junta
+    a.s += w.s; a.u += w.u; a.kgr = Math.round((a.kgr+kgr)*10)/10; if(!kgr) a.sinKg = true; by.set(l, a);
+  }
+  const ls = [...by.values()].map(({sinKg, ...a}) => sinKg ? {...a, kgr:0} : a);
+  if(ls.length>1 && ls.some(a => !a.lote)){ toast('Escribe el lote juliano de cada fila'); return null; }
+  const s = ls.reduce((a,b)=>a+b.s,0), u = ls.reduce((a,b)=>a+b.u,0), uno = ls.length<2 ? (ls[0]||{}) : null;
+  return {p, s, u, nota:$('#fNota').value.trim(), lote:uno ? uno.lote||'' : '', kgr:uno ? uno.kgr||0 : 0, lotes:uno ? null : ls.map(a => sinVacios({...a}))};
 }
 
 /* ===================== Hoja: producto ===================== */
@@ -1208,7 +1247,7 @@ const ACT = {
     const r=+el.dataset.r, i=+el.dataset.i, f=readPalletForm(); if(!f || stale(r,i)) return;
     const n = Math.max(1, Math.round(+($('#fN').value||1)));
     const targets = freeAfter(r,i).slice(0,n);
-    const logs = targets.map(k => { const pal=sinVacios({...f, f:today()}); S.reefers[r].slots[k]=pal; return mkLog('AGREGAR', r, k, pal, ['Ingreso', extraTxt(pal), f.nota].filter(Boolean).join(' · ')); });
+    const logs = targets.map(k => { const pal=clone(sinVacios({...f, f:today()})); S.reefers[r].slots[k]=pal; return mkLog('AGREGAR', r, k, pal, ['Ingreso', extraTxt(pal), f.nota].filter(Boolean).join(' · ')); });
     ui.lastP = f.p; closeSheet(); commit(logs);
     toast(targets.length<n ? `Solo había ${targets.length} espacios libres; se agregaron ${targets.length}` : `${targets.length} pallet${targets.length>1?'s':''} agregado${targets.length>1?'s':''}`);
   },
@@ -1216,6 +1255,11 @@ const ACT = {
   mixAdd: el => mixAdd(el.dataset.id),
   mixModo: el => { ui.mx.modo = ui.mxModo = el.dataset.m; document.querySelectorAll('#mxModo button').forEach(b => b.classList.toggle('on', b===el)); },
   mixMot: el => { ui.mx.mot = el.dataset.m; document.querySelectorAll('#mxMot button').forEach(b => b.classList.toggle('on', b===el)); },
+  lotStep: el => { if(HOLD.n){ HOLD.n = 0; return; } lotStep(el, +el.dataset.d); },
+  lotAdd: () => { const U = ui.un, p = prod($('#fP').value), q = Math.max(0, p.sacos - U.rows.reduce((a,w)=>a+w.s,0));   // el nuevo lote toma lo que falta para completar
+    U.rows.push({lote:'', s:q, u:Math.round(q*upr(p)), k:'', ku:0}); lotList(); const el = document.querySelector(`#fRows input[data-w="${U.rows.length-1}"][data-c=lote]`); el.scrollIntoView({block:'center'}); el.focus({preventScroll:true}); },
+  lotDel: el => { ui.un.rows.splice(+el.dataset.w, 1); lotList(); },
+  lotPick: el => { const n = +el.dataset.w; ui.un.rows[n].lote = el.dataset.l; document.querySelector(`#fRows input[data-w="${n}"][data-c=lote]`).value = el.dataset.l; },
   mixStep: el => { if(HOLD.n){ HOLD.n = 0; return; } mixStep(el, +el.dataset.d); },     // si se mantuvo presionado ya sumó
   mixLote: el => { const n=+el.dataset.w, w=ui.mx.rows[n]; ui.mx.rows.splice(n, 0, {p:w.p, s:0, su:0, mot:w.mot, lote:''}); mixList(); },   // mismo producto con otro lote
   detF: el => { ui.detF = el.dataset.k; render(); },
@@ -1245,8 +1289,11 @@ const ACT = {
     if(old.p!==f.p) d.push(`Producto: ${prod(old.p).nombre} → ${prod(f.p).nombre}`);
     if(old.s!==f.s) d.push(`${empOf(prod(f.p))}: ${old.s} → ${f.s}`);
     if(old.u!==f.u) d.push(`u: ${old.u} → ${f.u}`);
+    if(old.lotes || f.lotes){ if(extraTxt(old)!==extraTxt(pal)) d.push(`${extraTxt(old)||'Sin lote'} → ${extraTxt(pal)||'Sin lote'}`); }
+    else {
     if((old.lote||'')!==f.lote) d.push(`Lote: ${old.lote||'(sin lote)'} → ${f.lote||'(sin lote)'}`);
     if((old.kgr||0)!==f.kgr) d.push(`kg reales: ${old.kgr||'—'} → ${f.kgr||'—'}`);
+    }
     if((old.nota||'')!==f.nota) d.push(`Nota: ${f.nota||'(sin nota)'}`);
     S.reefers[r].slots[i] = pal; closeSheet();
     if(d.length){ commit([mkLog('EDITAR', r, i, pal, d.join(' · '))]); toast('Pallet actualizado'); } else render();
@@ -1363,7 +1410,7 @@ function hojasExcel(T, detF=''){
       cols:[['Reefer',14,'t'],['Productos (pallets)',52,'t'],['Pallets',11,'i',S1],['Capacidad',11,'i',S1],['% ocupado',11,'p',{f:r=>`IF(D${r}>0,C${r}/D${r},0)`, tot:1}],['Unidades',13,'i',S1],['Kg aprox.',13,'d',S1]],
       rows:S.reefers.map((rf,i) => { const R = T.byR[i]; return [rf.nombre, Object.entries(R.prods).map(([id,c])=>`${prod(id).corto} (${c})`).join(' · ') || 'vacío', R.pal, rf.cap, rf.cap ? R.pal/rf.cap : 0, R.u, R.kg]; }),
       totv:{4:(c => c ? T.pal/c : 0)(S.reefers.reduce((a,r)=>a+r.cap,0))}},
-    detalle: {name:'Pallets y lotes', title:detF==='r'?'Pavos por rango: detalle y lote juliano':'Pallets detallados y lote juliano', nota:notaS, filter:true,
+    detalle: {name:'Pallets y lotes', title:detF==='r'?'Pavos por rango: una fila por lote juliano':'Pallets detallados: una fila por lote juliano', nota:notaS, filter:true,
       cols:[['Código',11,'t'],['Descripción del producto',40,'t'],['Lote juliano',14,'t'],[SC,13,'i',S1],['Unidades',11,'i',S1],['Kg',12,'d',S1],['Kg real o teórico',13,'t'],['Reefer',12,'t'],['Posición',10,'t'],['Tipo de pallet',13,'t'],['Ingreso',12,'t']],
       rows:detRows(detF).map(w => [w.p.cod, w.p.nombre, w.it.lote||'', w.it.s, w.it.u, w.kg, +w.it.kgr>0?'Real':(faltaKg(w.it)?'Falta kg real':'Teórico'), w.rf.nombre, posShort(w.i), w.mx?'Mixto':'Un producto', (w.x.f||'').split('-').reverse().join('/')])},
     matriz: {name:'Pallets por reefer', title:'Pallets de cada producto por reefer', nota:notaS, blank:true,
